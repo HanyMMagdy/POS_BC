@@ -124,6 +124,7 @@ page 50213 "POS Theme Card"
                 Caption = 'Use for Me';
                 Image = UserSetup;
                 ToolTip = 'Switch your own register screen to this theme.';
+                Visible = false;
 
                 trigger OnAction()
                 var

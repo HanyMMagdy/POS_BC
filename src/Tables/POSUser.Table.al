@@ -38,6 +38,11 @@ table 50208 "POS User"
             Caption = 'Screen Design';
             ToolTip = 'The register screen layout this user gets when no screen is picked on the login form. Cashiers can change it themselves with the Screen button. Leave blank to use the one in POS Setup.';
         }
+        field(6; "Can Manage Shifts"; Boolean)
+        {
+            Caption = 'Can Manage Shifts';
+            ToolTip = 'Allows this user to open and close the cashier shift (opening and closing cash, Z-Report) on the register. Administrators can always do it.';
+        }
     }
 
     keys
@@ -65,6 +70,10 @@ table 50208 "POS User"
         Error(RenameErr);
     end;
 
+    /// <summary>
+    /// SetPassword.
+    /// </summary>
+    /// <param name="PlainPassword">Text.</param>
     procedure SetPassword(PlainPassword: Text)
     var
         Salt: Text;
@@ -75,11 +84,20 @@ table 50208 "POS User"
         Password := CopyStr(Salt + '$' + HashPassword(PlainPassword, Salt), 1, MaxStrLen(Password));
     end;
 
+    /// <summary>
+    /// HasPassword.
+    /// </summary>
+    /// <returns>Return value of type Boolean.</returns>
     procedure HasPassword(): Boolean
     begin
         exit(StrPos(Password, '$') > 1);
     end;
 
+    /// <summary>
+    /// VerifyPassword.
+    /// </summary>
+    /// <param name="PlainPassword">Text.</param>
+    /// <returns>Return value of type Boolean.</returns>
     procedure VerifyPassword(PlainPassword: Text): Boolean
     var
         Salt: Text;

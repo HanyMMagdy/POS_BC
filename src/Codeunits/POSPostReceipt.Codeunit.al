@@ -2,7 +2,7 @@
 /// Posts a POS receipt in one transaction:
 ///   1. creates a sales invoice for the receipt customer and posts it (inventory, G/L, VAT, customer ledger),
 ///   2. posts one customer payment per tender, applied to that invoice, against the cash / bank account of the payment method,
-///   3. marks the receipt as posted,
+///   3. marks the receipt as posted and counts it in the open cashier shift of the terminal,
 ///   4. for a delivery store, creates the delivery order with the chosen client and driver.
 /// Any error rolls everything back, so the receipt is either fully posted or untouched.
 /// </summary>
@@ -22,6 +22,8 @@ codeunit 50203 "POS Post Receipt"
     var
         POSSession: Codeunit "POS Session";
         DeliveryMgt: Codeunit "Delivery Management";
+        ShiftMgt: Codeunit "POS Shift Management";
+        LicenseMgt: Codeunit "POS License Management";
         NotOpenErr: Label 'Receipt %1 is %2 and cannot be posted.', Comment = '%1 = receipt no., %2 = status';
         NoLinesErr: Label 'Receipt %1 has no lines.', Comment = '%1 = receipt no.';
         NoPaymentsErr: Label 'There are no payments on receipt %1.', Comment = '%1 = receipt no.';
@@ -37,7 +39,10 @@ codeunit 50203 "POS Post Receipt"
         PostedInvoiceNo: Code[20];
         InvoiceTotal: Decimal;
     begin
+        LicenseMgt.CheckLicense();
         CheckReceipt(Header);
+        // The sale counts in the open shift of its terminal. Without an open shift the sale is not allowed.
+        Header."Shift No." := ShiftMgt.GetShiftNoForReceipt(Header."POS No.");
         PostedInvoiceNo := PostSalesInvoice(Header, InvoiceTotal);
 
         // The sales document is the source of truth for VAT. If it disagrees with the screen, stop and roll back.
@@ -189,6 +194,7 @@ codeunit 50203 "POS Post Receipt"
                     ApplyAmount := Remaining;
 
                 Payment."Applied Amount" := ApplyAmount;
+                Payment."Shift No." := Header."Shift No.";
                 Payment.Modify();
 
                 if ApplyAmount > 0 then begin

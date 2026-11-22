@@ -47,6 +47,11 @@ table 50204 "POS Receipt Payment"
             Caption = 'Store No.';
             TableRelation = "POS Store"."No.";
         }
+        field(12; "Shift No."; Integer)
+        {
+            Caption = 'Shift No.';
+            TableRelation = "POS Shift";
+        }
     }
 
     keys
@@ -60,6 +65,14 @@ table 50204 "POS Receipt Payment"
             SumIndexFields = "Applied Amount";
         }
         key(ByStore; "Store No.", "Payment Type", "Posting Date")
+        {
+            SumIndexFields = "Applied Amount";
+        }
+        key(ByShiftType; "Shift No.", "Payment Type")
+        {
+            SumIndexFields = "Applied Amount";
+        }
+        key(ByShiftMethod; "Shift No.", "Payment Method Code")
         {
             SumIndexFields = "Applied Amount";
         }

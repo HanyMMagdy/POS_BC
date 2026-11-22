@@ -109,6 +109,8 @@ page 50203 "POS Receipts"
         }
     }
 
+
+
     actions
     {
         area(Processing)
@@ -191,4 +193,10 @@ page 50203 "POS Receipts"
             }
         }
     }
+
+    trigger OnOpenPage()
+    begin
+        //Rec.SetFilter("Posted Sales Invoice No.", '<>%1', '');
+        Rec.SetFilter("Total Amount", '>%1', 0.00);
+    end;
 }

@@ -15,7 +15,7 @@
       companyName: '', footer: '', headerPicture: '', footerPicture: '', startFullScreen: false, currency: '', maxDiscount: 0, precision: 0.01, idleMinutes: 0,
       paymentMethods: [], categories: [], setupIssues: []
     },
-    session: { loggedIn: false, userName: '', isAdmin: false, hasUsers: true, terminal: null, terminals: [], idleMinutes: null },
+    session: { loggedIn: false, userName: '', isAdmin: false, hasUsers: true, terminal: null, terminals: [], idleMinutes: null, canShift: false, requireShift: false, shift: null, licenseNotice: '', defaultCustomerNo: '', defaultCustomerName: '' },
     design: 'classic',
     rememberDesign: true,
     idleTimer: null,
@@ -441,7 +441,10 @@
       hasUsers: se.hasUsers !== false, terminal: se.terminal || null,
       terminals: se.terminals || [],
       idleMinutes: typeof se.idleMinutes === 'number' ? se.idleMinutes : null,
-      design: se.design || ''
+      design: se.design || '',
+      canShift: !!se.canShift, requireShift: !!se.requireShift, shift: se.shift || null,
+      licenseNotice: se.licenseNotice || '',
+      defaultCustomerNo: se.defaultCustomerNo || '', defaultCustomerName: se.defaultCustomerName || ''
     };
     if (S.session.loggedIn) { applyDesign(S.session.design); }
     if (se.themeCode && se.themeCode !== S.cfg.themeCode) { S.cfg.themeCode = se.themeCode; applyTheme(); }
@@ -524,6 +527,10 @@
     if (r.receiptDone) {
       S.pay = null;
       openModal({ type: 'receipt', receipt: r.receiptDone });
+    } else if (r.zReport) {
+      openModal({ type: 'zreport', z: r.zReport });
+    } else if (r.openPanel === 'shift') {
+      openModal({ type: 'shift', shift: r.shift || null });
     } else if (r.openPanel === 'held') {
       openModal({ type: 'held' });
     } else if (S.modal && S.modal.type === 'held') {
@@ -565,6 +572,7 @@
       '<button class="btn ghost" data-act="toggle-full" id="fullBtn" hidden>Full screen</button>' +
       '<button class="btn ghost" data-act="open-designs" id="designBtn">Screen</button>' +
       '<button class="btn ghost" data-act="open-themes" id="themeBtn" hidden>Theme</button>' +
+      '<button class="btn ghost" data-act="open-shift" id="shiftBtn">Shift</button>' +
       '<button class="btn ghost" data-act="open-held">Held <span class="badge" id="heldBadge">0</span></button>' +
       '<button class="btn ghost" data-act="last-receipt">Last receipt</button>' +
       '<button class="btn ghost danger admin-only" data-act="ask-void">Cancel sale</button>' +
@@ -644,11 +652,25 @@
     badge.textContent = S.heldCount;
     badge.classList.toggle('zero', !S.heldCount);
 
+    // The cashier shift: the button shows the open shift, and turns red when shifts are required and none is open.
+    var sh = S.session.shift;
+    var needShift = S.session.loggedIn && S.session.requireShift && !sh;
+    var shiftBtn = $('#shiftBtn');
+    shiftBtn.textContent = sh ? 'Shift #' + sh.no : (needShift ? 'Open shift' : 'Shift');
+    shiftBtn.classList.toggle('warn', needShift);
+
     var banner = $('#banner');
     if (S.cfg.setupIssues && S.cfg.setupIssues.length) {
       banner.hidden = false;
       banner.innerHTML = '<b>Setup incomplete.</b> ' + S.cfg.setupIssues.map(esc).join(' ') +
         ' Open <em>POS Setup</em> from the page menu.';
+    } else if (needShift) {
+      banner.hidden = false;
+      banner.innerHTML = '<b>No shift is open on this terminal.</b> ' +
+        (S.session.canShift ? 'Press <em>Open shift</em> and enter the opening cash before selling.' : 'Ask an administrator to open the shift before selling.');
+    } else if (S.session.loggedIn && S.session.licenseNotice) {
+      banner.hidden = false;
+      banner.innerHTML = '<b>License.</b> ' + esc(S.session.licenseNotice);
     } else {
       banner.hidden = true;
     }
@@ -703,7 +725,7 @@
       ? '<span class="c-name">Loading...</span>'
       : delivery
         ? '<span class="c-label">Client</span><span class="c-name">' + esc(r.deliveryClientName || 'Select delivery client') + '</span><span class="c-go">' + (r.deliveryClientNo ? 'Change' : 'Choose') + '</span>'
-        : '<span class="c-label">Customer</span><span class="c-name">' + esc(r.customerName || r.customerNo || 'Select customer') + '</span><span class="c-go">Change</span>';
+        : '<span class="c-label">Customer</span><span class="c-name">' + esc(r.customerName || r.customerNo || 'Select customer') + (r.customerNo ? ' <small style="opacity:.65;font-weight:400;margin-left:6px">' + esc(r.customerNo) + '</small>' : '') + '</span><span class="c-go">Change</span>';
     drv.hidden = !delivery;
     if (delivery) {
       drv.innerHTML = r
@@ -754,8 +776,10 @@
     var hasLines = lines.length > 0;
     var pay = $('#payBtn');
     var needsDelivery = delivery && !!r && !(r.deliveryClientNo && r.deliveryDriverNo);
-    pay.disabled = !hasLines || needsDelivery;
-    pay.title = hasLines && needsDelivery ? 'Choose the delivery client and the driver first.' : '';
+    var needsShift = !!S.session.requireShift && !S.session.shift;
+    pay.disabled = !hasLines || needsDelivery || needsShift;
+    pay.title = hasLines && needsDelivery ? 'Choose the delivery client and the driver first.'
+      : (hasLines && needsShift ? 'Open a shift first: sales are only allowed in an open shift.' : '');
     pay.innerHTML = 'Pay ' + (hasLines ? money(r.total) : '') + ' <kbd>F4</kbd>';
     $('[data-act="hold"]').disabled = !hasLines;
   }
@@ -789,6 +813,8 @@
       case 'confirm': body = confirmModal(m); break;
       case 'themes': body = themesModal(); break;
       case 'designs': body = designsModal(); break;
+      case 'shift': body = shiftModal(S.modal); break;
+      case 'zreport': body = zreportModal(S.modal.z); break;
     }
     host.innerHTML = '<div class="overlay" data-act="overlay"><div class="modal modal-' + m.type + '" role="dialog">' + body + '</div></div>';
     if (m.type === 'customers') {
@@ -849,7 +875,18 @@
   function customersModal() {
     return '<div class="m-head"><h2>Select customer</h2><button class="x" data-act="close-modal">&times;</button></div>' +
       '<input id="cust-q" class="text" type="text" placeholder="Search by name or number" autocomplete="off">' +
+      defaultCustomerRow() +
       '<div class="list" id="cust-list"></div>';
+  }
+
+  // The default customer (from POS Setup, or the store's own): one tap puts it back on the receipt.
+  function defaultCustomerRow() {
+    var dn = S.session.defaultCustomerNo;
+    if (!dn) { return ''; }
+    var current = !!(S.receipt && S.receipt.customerNo === dn);
+    return '<button class="row" data-act="pick-customer" data-no="' + esc(dn) + '">' +
+      '<span class="r-main"><b>Default customer: ' + esc(S.session.defaultCustomerName || dn) + '</b><small>' + esc(dn) + '</small></span>' +
+      '<span class="r-side">' + (current ? 'In use' : 'Use default') + '</span></button>';
   }
 
   function renderCustomerList() {
@@ -858,7 +895,7 @@
     if (!S.customers.length) { el.innerHTML = '<div class="empty">No customers found.</div>'; return; }
     el.innerHTML = S.customers.map(function (c) {
       return '<button class="row" data-act="pick-customer" data-no="' + esc(c.no) + '">' +
-        '<span class="r-main"><b>' + esc(c.name) + '</b><small>' + esc(c.no) + (c.city ? ' - ' + esc(c.city) : '') + '</small></span>' +
+        '<span class="r-main"><b>' + esc(c.name) + '</b><small>' + esc(c.no) + (c.no === S.session.defaultCustomerNo ? ' - default' : '') + (c.city ? ' - ' + esc(c.city) : '') + '</small></span>' +
         '<span class="r-side">' + esc(c.phone) + '</span></button>';
     }).join('');
   }
@@ -1013,6 +1050,70 @@
     send('checkout', { payments: S.pay.list.map(function (p) { return { method: p.method, amount: p.amount }; }) });
   }
 
+  // ---- cashier shift
+  function kvRow(label, value, cls) {
+    return '<div class="kv-row' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>';
+  }
+
+  function shiftModal(m) {
+    var sh = m.shift;
+    var can = S.session.canShift;
+    var head = '<div class="m-head"><h2>Cashier shift</h2><button class="x" data-act="close-modal">&times;</button></div>';
+    if (!sh) {
+      return head + '<p class="m-text">No shift is open on this terminal.' + (S.session.requireShift ? ' Sales are blocked until a shift is opened.' : '') + '</p>' +
+        (can ? '<div class="m-foot"><button class="btn" data-act="close-modal">Not now</button><button class="btn primary big" data-act="shift-start">Open shift</button></div>'
+             : '<p class="hint">Only an administrator, or a user allowed to manage shifts, can open a shift.</p>');
+    }
+    var rows = kvRow('Shift', '#' + sh.no) + kvRow('Opened', sh.openedAt + ' by ' + sh.openedBy) +
+      kvRow('Receipts', String(sh.receipts)) + kvRow('Sales so far', money(sh.totalSales));
+    if (can) {
+      rows += kvRow('Opening cash', money(sh.openingCash)) + kvRow('Cash sales', money(sh.cashSales)) +
+        kvRow('Card sales', money(sh.cardSales)) + kvRow('Other sales', money(sh.otherSales)) +
+        kvRow('Expected cash', money(sh.expectedCash), 'strong');
+    }
+    return head + '<div class="kv">' + rows + '</div>' +
+      (can ? '<div class="m-foot"><button class="btn" data-act="close-modal">Keep selling</button><button class="btn danger-fill big" data-act="shift-end">Close shift</button></div>'
+           : '<p class="hint">Only an administrator, or a user allowed to manage shifts, can close the shift.</p>');
+  }
+
+  // The Z-Report of a closed shift, shown on screen and printed on the receipt printer.
+  function zBody(z) {
+    var cur = S.cfg.currency ? ' ' + esc(S.cfg.currency) : '';
+    var pays = (z.payments || []).map(function (p) {
+      return '<div class="r-row"><span>' + esc(p.description) + '</span><span>' + money(p.amount) + '</span></div>';
+    }).join('');
+    var diff = Number(z.difference) || 0;
+    return '<div class="rcpt">' +
+      '<div class="r-title">' + esc(S.cfg.companyName) + '</div>' +
+      '<div class="r-center">Z-REPORT - Shift ' + esc(z.no) + '</div>' +
+      '<div class="r-center small">Store ' + esc(z.storeNo) + (z.terminalNo ? '   Terminal ' + esc(z.terminalNo) : '') + '</div>' +
+      '<div class="r-center small">Opened ' + esc(z.openedAt) + ' by ' + esc(z.openedBy) + '</div>' +
+      '<div class="r-center small">Closed ' + esc(z.closedAt) + ' by ' + esc(z.closedBy) + '</div>' +
+      '<hr>' +
+      '<div class="r-row"><span>Receipts</span><span>' + esc(z.receipts) + '</span></div>' +
+      '<div class="r-row"><span>Discounts given</span><span>' + money(z.discounts) + '</span></div>' +
+      '<div class="r-row"><span>VAT included</span><span>' + money(z.vat) + '</span></div>' +
+      '<div class="r-row r-total"><span>TOTAL SALES' + cur + '</span><span>' + money(z.totalSales) + '</span></div>' +
+      '<hr>' + (pays || '<div class="r-center small">No payments</div>') + '<hr>' +
+      '<div class="r-row"><span>Opening cash</span><span>' + money(z.openingCash) + '</span></div>' +
+      '<div class="r-row"><span>Cash sales</span><span>' + money(z.cashSales) + '</span></div>' +
+      '<div class="r-row"><span>Expected cash</span><span>' + money(z.expectedCash) + '</span></div>' +
+      '<div class="r-row"><span>Counted cash</span><span>' + money(z.closingCash) + '</span></div>' +
+      '<div class="r-row r-total"><span>DIFFERENCE</span><span>' + (diff > 0 ? '+' : '') + money(diff) + '</span></div>' +
+      '<div class="r-center small">' + (diff === 0 ? 'The drawer is balanced.' : (diff < 0 ? 'Cash is missing.' : 'There is too much cash.')) + '</div>' +
+      '<hr><div class="r-row"><span>Counted by</span><span>________________</span></div>' +
+      '</div>';
+  }
+
+  function zHtml(z) { return zBody(z); }
+
+  function zreportModal(z) {
+    return '<div class="m-head"><h2>Shift ' + esc(z.no) + ' closed</h2></div>' +
+      '<div class="rcpt-wrap">' + zBody(z) + '</div>' +
+      '<div class="m-foot"><button class="btn" data-act="print-z">Print Z-Report</button>' +
+      '<button class="btn primary big" data-act="close-modal">Done</button></div>';
+  }
+
   // ---- receipt
   function receiptModal(r) {
     var change = r.change > 0
@@ -1076,9 +1177,11 @@
     '.r-line{margin-bottom:4px}.r-d{word-break:break-word}' +
     '.r-pic{text-align:center;margin:4px 0}.r-pic img{max-width:100%;max-height:30mm;object-fit:contain}';
 
-  function printReceipt(r) {
-    var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(r.no) + '</title><style>' +
-      RECEIPT_PRINT_CSS + '</style></head><body>' + receiptHtml(r) + '</body></html>';
+  function printReceipt(r) { printHtml(r.no, receiptHtml(r)); }
+
+  function printHtml(title, bodyHtml) {
+    var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
+      RECEIPT_PRINT_CSS + '</style></head><body>' + bodyHtml + '</body></html>';
     var frame = document.createElement('iframe');
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
     document.body.appendChild(frame);
@@ -1128,7 +1231,7 @@
     var act = t.getAttribute('data-act');
     var d = t.dataset;
     if (act === 'overlay') {
-      if (e.target === t && S.modal && (S.modal.type === 'customers' || S.modal.type === 'clients' || S.modal.type === 'drivers' || S.modal.type === 'held' || S.modal.type === 'confirm' || S.modal.type === 'themes' || S.modal.type === 'designs')) { closeModal(); }
+      if (e.target === t && S.modal && (S.modal.type === 'customers' || S.modal.type === 'clients' || S.modal.type === 'drivers' || S.modal.type === 'held' || S.modal.type === 'confirm' || S.modal.type === 'themes' || S.modal.type === 'designs' || S.modal.type === 'shift' || S.modal.type === 'zreport')) { closeModal(); }
       return;
     }
     if (t.disabled) { return; }
@@ -1175,6 +1278,15 @@
         send('list-drivers', {});
         break;
       case 'pick-driver': closeModal(); send('set-driver', { driverNo: d.no }); break;
+      case 'open-shift': send('shift-status'); break;
+      case 'shift-start':
+        openModal({ type: 'keypad', mode: 'shift-open', title: 'Open shift - opening cash', buf: '', hint: 'Enter the cash (float) in the drawer. Enter 0 if the drawer is empty.' });
+        break;
+      case 'shift-end':
+        openModal({ type: 'keypad', mode: 'shift-close', title: 'Close shift - counted cash', buf: '',
+          hint: 'Count the cash in the drawer and enter the total.' + (S.modal && S.modal.shift && S.modal.shift.expectedCash !== undefined ? ' Expected: ' + money(S.modal.shift.expectedCash) + '.' : '') });
+        break;
+      case 'print-z': if (S.modal && S.modal.z) { printHtml('Z-Report ' + S.modal.z.no, zHtml(S.modal.z)); } break;
       case 'open-themes': openModal({ type: 'themes' }); break;
       case 'open-designs': S.rememberDesign = true; openModal({ type: 'designs' }); break;   // ticked each time, so a choice is only a one-off when the cashier unticks it
       case 'pick-design': {
@@ -1246,6 +1358,7 @@
     var m = S.modal;
     if (!m || m.type !== 'keypad') { return; }
     var v = parseFloat(m.buf);
+    if (isNaN(v) && (m.mode === 'shift-open' || m.mode === 'shift-close')) { toast('error', 'Enter the amount of cash.'); return; }
     if (isNaN(v)) { closeModal(); return; }
     if (m.mode === 'qty' && v <= 0 && !S.session.isAdmin) {
       toast('error', 'Only an administrator can remove a line. Enter a quantity of 1 or more.');
@@ -1254,6 +1367,8 @@
     closeModal();
     if (m.mode === 'qty') { send('set-qty', { lineNo: m.lineNo, qty: v }); }
     if (m.mode === 'disc') { send('set-discount', { lineNo: m.lineNo, pct: v }); }
+    if (m.mode === 'shift-open') { send('shift-open', { openingCash: v }); }
+    if (m.mode === 'shift-close') { send('shift-close', { closingCash: v }); }
   }
 
   function onKey(e) {

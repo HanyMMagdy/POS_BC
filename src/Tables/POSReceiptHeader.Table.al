@@ -166,6 +166,13 @@ table 50202 "POS Receipt Header"
             Caption = 'Delivery Driver Name';
             Editable = false;
         }
+        field(17; "Shift No."; Integer)
+        {
+            Caption = 'Shift No.';
+            Editable = false;
+            TableRelation = "POS Shift";
+            ToolTip = 'The cashier shift this sale was completed in. It is counted in the Z-Report of that shift.';
+        }
 
     }
 
@@ -190,6 +197,10 @@ table 50202 "POS Receipt Header"
         {
             SumIndexFields = "Total Amount";
         }
+        key(ByShift; "Shift No.", Status)
+        {
+            SumIndexFields = "Total Amount", "Discount Amount", "VAT Amount", "Change Amount";
+        }
     }
 
     trigger OnInsert()
@@ -197,8 +208,10 @@ table 50202 "POS Receipt Header"
         POSSetup: Record "POS Setup";
         NoSeries: Codeunit "No. Series";
         POSSession: Codeunit "POS Session";
+        LicenseMgt: Codeunit "POS License Management";
         ReceiptNos: Code[20];
     begin
+        LicenseMgt.CheckLicense();
         POSSetup.GetSetup();
         // The terminal and store come from the signed-in session. A terminal can have its own receipt number series.
         "POS No." := POSSession.GetTerminalNo();

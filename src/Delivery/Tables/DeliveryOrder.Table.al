@@ -250,10 +250,19 @@ table 50223 "Delivery Order"
         }
     }
 
+    trigger OnModify()
+    var
+        LicenseMgt: Codeunit "POS License Management";
+    begin
+        LicenseMgt.CheckLicense();
+    end;
+
     trigger OnInsert()
     var
         DeliverySetup: Record "Delivery Setup";
+        LicenseMgt: Codeunit "POS License Management";
     begin
+        LicenseMgt.CheckLicense();
         if "No." = '' then
             "No." := DeliverySetup.GetNextOrderNo();
         "Created By" := CopyStr(UserId(), 1, MaxStrLen("Created By"));

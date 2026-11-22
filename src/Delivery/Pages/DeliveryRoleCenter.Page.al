@@ -75,9 +75,9 @@ page 50227 "Delivery Role Center"
             action(NewOrders)
             {
                 ApplicationArea = All;
-                Caption = 'New Orders';
+                Caption = 'Assigned Orders';
                 RunObject = page "Delivery Orders";
-                RunPageView = where(Status = const(New));
+                RunPageView = where(Status = filter(New | Assigned));
             }
             action(OnTheRoad)
             {
@@ -92,12 +92,6 @@ page 50227 "Delivery Role Center"
                 Caption = 'Failed Deliveries';
                 RunObject = page "Delivery Orders";
                 RunPageView = where(Status = const(Failed));
-            }
-            action(Drivers)
-            {
-                ApplicationArea = All;
-                Caption = 'Drivers';
-                RunObject = page "Delivery Drivers";
             }
         }
         area(Sections)
@@ -143,6 +137,12 @@ page 50227 "Delivery Role Center"
                     ApplicationArea = All;
                     Caption = 'Posted Sales Invoices';
                     RunObject = page "Posted Sales Invoices";
+                }
+                action(Drivers)
+                {
+                    ApplicationArea = All;
+                    Caption = 'Drivers';
+                    RunObject = page "Delivery Drivers";
                 }
                 action(SectionCustomers)
                 {

@@ -251,6 +251,9 @@ codeunit 50201 "POS Json Builder"
                     if ItemRef.FindSet() then begin
                         if (ItemRef."Starting Date" >= Today) AND (ItemRef."Ending Date" <= Today) then
                             Item.SetRange("No.", ItemRef."Item No.");
+                    end else begin
+                        Item.SetFilter(GTIN, '@*' + SearchText + '*');
+                        
                     end;
                 end;
         end;

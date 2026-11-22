@@ -18,7 +18,14 @@ page 50201 "POS Setup"
                 field("Default Customer No."; Rec."Default Customer No.")
                 {
                     ApplicationArea = All;
-                    ToolTip = 'The customer that cash sales are posted to when the cashier does not pick another one. Use a customer with immediate payment terms.';
+                    ShowMandatory = true;
+                    ToolTip = 'The customer every new sale on the register starts with, and that cash sales are posted to when the cashier does not pick another one. A store can have its own default customer. Use a customer with immediate payment terms.';
+                }
+                field("Default Customer Name"; Rec."Default Customer Name")
+                {
+                    ApplicationArea = All;
+                    Editable = false;
+                    ToolTip = 'The name of the default customer.';
                 }
                 field("Default Location Code"; Rec."Default Location Code")
                 {
@@ -175,6 +182,23 @@ page 50201 "POS Setup"
                 Image = Register;
                 RunObject = page "POS Terminal List";
                 ToolTip = 'Set up the registers of each store: receipt numbers, auto sign-out and who may use them.';
+            }
+            action(License)
+            {
+                Caption = 'License';
+                ApplicationArea = All;
+                Image = Certificate;
+                RunObject = page "POS License";
+                ToolTip = 'See the license status of the POS and import a license key.';
+                Visible = false;
+            }
+            action(Shifts)
+            {
+                Caption = 'Shifts';
+                ApplicationArea = All;
+                Image = Calendar;
+                RunObject = page "POS Shift List";
+                ToolTip = 'See the cashier shifts with their opening and closing cash, and print the Z-Report.';
             }
             action(Themes)
             {

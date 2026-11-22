@@ -20,7 +20,8 @@ codeunit 50209 "Delivery Actions"
         ReceiptsPage: Page "POS Receipts";
         DeliverySetup: Record "Delivery Setup";
     begin
-        if DeliverySetup.Get() then;
+        if not DeliverySetup.Get() then
+            Error('Check Delivery Setup');
         DeliverySetup.TestField("Default Delivery Store");
         Receipt.SetRange("Store No.", DeliverySetup."Default Delivery Store");
         Receipt.SetRange(Status, Receipt.Status::Posted);

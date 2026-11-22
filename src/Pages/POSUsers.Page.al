@@ -30,6 +30,10 @@ page 50214 "POS Users"
                 {
                     ApplicationArea = All;
                 }
+                field("Can Manage Shifts"; Rec."Can Manage Shifts")
+                {
+                    ApplicationArea = All;
+                }
                 field(PasswordStatus; PasswordStatusText)
                 {
                     ApplicationArea = All;

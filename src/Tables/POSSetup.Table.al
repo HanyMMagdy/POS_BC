@@ -15,6 +15,25 @@ table 50200 "POS Setup"
         {
             Caption = 'Default Customer No.';
             TableRelation = Customer;
+
+            trigger OnValidate()
+            var
+                Customer: Record Customer;
+                BlockedErr: Label 'Customer %1 is blocked and cannot be the default customer.', Comment = '%1 = customer no.';
+            begin
+                if "Default Customer No." = '' then
+                    exit;
+                Customer.Get("Default Customer No.");
+                if Customer.Blocked <> Customer.Blocked::" " then
+                    Error(BlockedErr, "Default Customer No.");
+            end;
+        }
+        field(13; "Default Customer Name"; Text[100])
+        {
+            Caption = 'Default Customer Name';
+            FieldClass = FlowField;
+            CalcFormula = lookup(Customer.Name where("No." = field("Default Customer No.")));
+            Editable = false;
         }
         field(11; "Default Location Code"; Code[10])
         {

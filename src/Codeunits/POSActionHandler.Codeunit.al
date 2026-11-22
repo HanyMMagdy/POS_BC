@@ -16,6 +16,8 @@ codeunit 50202 "POS Action Handler"
         ThemeMgt: Codeunit "POS Theme Management";
         POSSession: Codeunit "POS Session";
         ScreenDesignMgt: Codeunit "POS Screen Design Mgt";
+        ShiftMgt: Codeunit "POS Shift Management";
+        LicenseMgt: Codeunit "POS License Management";
         LoginError: Text;
         PayloadObj: JsonObject;
         Response: JsonObject;
@@ -35,6 +37,9 @@ codeunit 50202 "POS Action Handler"
         TakenOverMsg: Label 'Receipt %1 taken over from %2.', Comment = '%1 = receipt no., %2 = cashier who held it';
         VoidedMsg: Label 'Sale cancelled.';
         EnterCredentialsErr: Label 'Enter your user name and password.';
+        ShiftOpenedMsg: Label 'Shift %1 opened with %2 in the drawer.', Comment = '%1 = shift no., %2 = opening cash';
+        ShiftClosedMsg: Label 'Shift %1 closed. Cash difference: %2.', Comment = '%1 = shift no., %2 = difference';
+        EnterClosingCashErr: Label 'Enter the cash counted in the drawer.';
 
     procedure SetRequest(NewAction: Text; NewPayload: Text)
     begin
@@ -102,6 +107,7 @@ codeunit 50202 "POS Action Handler"
                 end;
         end;
         POSSession.RequireLogin();
+        LicenseMgt.CheckLicense();
 
         if not POSMgt.FindCurrentReceipt(Header) then
             POSMgt.CreateReceipt(Header);
@@ -169,6 +175,12 @@ codeunit 50202 "POS Action Handler"
                 ThemeMgt.SetUserTheme(CopyStr(GetText('code'), 1, 10));
             'set-design':
                 HandleSetDesign();
+            'shift-status':
+                HandleShiftStatus();
+            'shift-open':
+                HandleShiftOpen();
+            'shift-close':
+                HandleShiftClose();
             else
                 Error(UnknownActionErr, RequestAction);
         end;
@@ -211,6 +223,38 @@ codeunit 50202 "POS Action Handler"
             ScreenDesignMgt.SaveForUser(POSSession.GetUserName(), Design);
     end;
 
+    /// <summary>The state of the shift on this terminal. Everyone signed in can see it; only shift managers see the cash figures.</summary>
+    local procedure HandleShiftStatus()
+    var
+        Shift: Record "POS Shift";
+    begin
+        if ShiftMgt.FindCurrentShift(Shift) then
+            Response.Add('shift', ShiftMgt.ToJson(Shift, POSSession.CanManageShifts()));
+        Response.Add('openPanel', 'shift');
+    end;
+
+    local procedure HandleShiftOpen()
+    var
+        ShiftNo: Integer;
+        OpeningCash: Decimal;
+    begin
+        OpeningCash := GetDecimal('openingCash', 0);
+        ShiftNo := ShiftMgt.OpenShift(OpeningCash);
+        AddMessage('success', StrSubstNo(ShiftOpenedMsg, ShiftNo, Format(OpeningCash, 0, '<Precision,2:2><Standard Format,0>')));
+    end;
+
+    /// <summary>Closes the shift and sends back its Z-Report figures, so the register can show and print them.</summary>
+    local procedure HandleShiftClose()
+    var
+        Shift: Record "POS Shift";
+    begin
+        if not PayloadObj.Contains('closingCash') then
+            Error(EnterClosingCashErr);
+        ShiftMgt.CloseShift(GetDecimal('closingCash', 0), Shift);
+        Response.Add('zReport', ShiftMgt.ToJson(Shift, true));
+        AddMessage('success', StrSubstNo(ShiftClosedMsg, Shift."Shift No.", Format(Shift."Cash Difference", 0, '<Precision,2:2><Standard Format,0>')));
+    end;
+
     /// <summary>Every response carries the session, so the UI always knows whether it is signed in and as whom.</summary>
     local procedure FinishResponse()
     begin
@@ -222,7 +266,11 @@ codeunit 50202 "POS Action Handler"
     var
         POSUser: Record "POS User";
         POSSetup: Record "POS Setup";
+        Shift: Record "POS Shift";
+        Customer: Record Customer;
+        DefaultCustomerNo: Code[20];
         TerminalObj: JsonObject;
+        ShiftObj: JsonObject;
         Obj: JsonObject;
     begin
         POSSetup.GetSetup();
@@ -241,6 +289,21 @@ codeunit 50202 "POS Action Handler"
             TerminalObj.Add('storeName', POSSession.GetStoreName());
             TerminalObj.Add('delivery', POSSession.IsDeliveryStore());
             Obj.Add('terminal', TerminalObj);
+            // The customer every new receipt starts with: the store's own default, else the one in POS Setup.
+            DefaultCustomerNo := POSSession.GetDefaultCustomerNo(POSSetup."Default Customer No.");
+            Obj.Add('defaultCustomerNo', DefaultCustomerNo);
+            if Customer.Get(DefaultCustomerNo) then
+                Obj.Add('defaultCustomerName', Customer.Name)
+            else
+                Obj.Add('defaultCustomerName', '');
+            Obj.Add('licenseNotice', LicenseMgt.GetNotice());
+            Obj.Add('canShift', POSSession.CanManageShifts());
+            Obj.Add('requireShift', true);
+            if ShiftMgt.FindCurrentShift(Shift) then begin
+                ShiftObj.Add('no', Shift."Shift No.");
+                ShiftObj.Add('openedBy', Shift."Opened By");
+                Obj.Add('shift', ShiftObj);
+            end;
         end else
             Obj.Add('terminals', JsonBuilder.BuildTerminals());
         if LoginError <> '' then

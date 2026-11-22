@@ -10,6 +10,8 @@ codeunit 50206 "POS Session"
     var
         CurrentUser: Code[50];
         CurrentIsAdmin: Boolean;
+        CurrentCanShift: Boolean;
+        LicenseMgt: Codeunit "POS License Management";
         CurrentTerminalNo: Code[20];
         CurrentTerminalDescription: Text[100];
         CurrentStoreNo: Code[20];
@@ -26,6 +28,7 @@ codeunit 50206 "POS Session"
         LockedMsg: Label 'Too many failed attempts. Try again in %1 seconds.', Comment = '%1 = seconds';
         NotSignedInErr: Label 'Please sign in to continue.';
         AdminOnlyErr: Label 'This action needs an administrator.';
+        ShiftRightErr: Label 'Only an administrator, or a user with Can Manage Shifts on the POS User card, can open or close a shift.';
         ChooseTerminalErr: Label 'Choose the terminal you are working at.';
         UnknownTerminalErr: Label 'That terminal does not exist.';
         TerminalNotActiveErr: Label 'Terminal %1 is not active (status: %2).', Comment = '%1 = terminal no., %2 = status';
@@ -44,6 +47,10 @@ codeunit 50206 "POS Session"
     begin
         Logout();
 
+        // An expired or invalid license stops the sign-in before anything else is checked.
+        if not LicenseMgt.TryCheck(ErrorText) then
+            exit(false);
+
         if (LockedUntil <> 0DT) and (CurrentDateTime() < LockedUntil) then begin
             ErrorText := StrSubstNo(LockedMsg, Round((LockedUntil - CurrentDateTime()) / 1000, 1, '>'));
             exit(false);
@@ -61,6 +68,7 @@ codeunit 50206 "POS Session"
                     end;
                     CurrentUser := POSUser."User Name";
                     CurrentIsAdmin := POSUser."Is Admin";
+                    CurrentCanShift := POSUser."Is Admin" or POSUser."Can Manage Shifts";
                     Active := true;
                     exit(true);
                 end;
@@ -81,6 +89,7 @@ codeunit 50206 "POS Session"
     begin
         Active := false;
         CurrentIsAdmin := false;
+        CurrentCanShift := false;
         CurrentUser := '';
         CurrentTerminalNo := '';
         CurrentTerminalDescription := '';
@@ -176,6 +185,12 @@ codeunit 50206 "POS Session"
         exit(Active and CurrentIsAdmin);
     end;
 
+    /// <summary>True for administrators and for users with "Can Manage Shifts" on the POS User card.</summary>
+    procedure CanManageShifts(): Boolean
+    begin
+        exit(Active and CurrentCanShift);
+    end;
+
     procedure GetUserName(): Code[50]
     begin
         exit(CurrentUser);
@@ -263,6 +278,13 @@ codeunit 50206 "POS Session"
     begin
         if not Active then
             Error(NotSignedInErr);
+    end;
+
+    procedure RequireShiftManager()
+    begin
+        RequireLogin();
+        if not CurrentCanShift then
+            Error(ShiftRightErr);
     end;
 
     procedure RequireAdmin()

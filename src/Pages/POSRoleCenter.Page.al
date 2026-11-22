@@ -71,6 +71,14 @@ page 50209 "POS Role Center"
                 RunObject = page "POS Payments";
                 ToolTip = 'See every cash, card and other payment taken at the registers.';
             }
+            action(Shifts)
+            {
+                ApplicationArea = All;
+                Caption = 'Shifts (Z-Reports)';
+                Image = Calendar;
+                RunObject = page "POS Shift List";
+                ToolTip = 'See the cashier shifts with their opening and closing cash, and print the Z-Report.';
+            }
         }
 
         area(Embedding)
@@ -141,6 +149,13 @@ page 50209 "POS Role Center"
                     ApplicationArea = All;
                     Caption = 'Payments';
                     RunObject = page "POS Payments";
+                }
+                action(SectionShifts)
+                {
+                    ApplicationArea = All;
+                    Caption = 'Shifts (Z-Reports)';
+                    RunObject = page "POS Shift List";
+                    ToolTip = 'See the cashier shifts with their opening and closing cash, and print the Z-Report.';
                 }
                 action(SectionStoreSales)
                 {
@@ -227,6 +242,14 @@ page 50209 "POS Role Center"
                     ApplicationArea = All;
                     Caption = 'POS Setup';
                     RunObject = page "POS Setup";
+                }
+                action(SectionLicense)
+                {
+                    ApplicationArea = All;
+                    Caption = 'POS License';
+                    RunObject = page "POS License";
+                    ToolTip = 'See the license status of the POS and import a license key.';
+                    Visible = false;
                 }
                 action(SectionUsers)
                 {
@@ -315,6 +338,12 @@ page 50209 "POS Role Center"
                     ApplicationArea = All;
                     Caption = 'POS Voided Receipts';
                     RunObject = report "POS Voided Receipts";
+                }
+                action(POSZReport)
+                {
+                    ApplicationArea = All;
+                    Caption = 'POS Z-Report';
+                    RunObject = report "POS Z-Report";
                 }
             }
             group(POSManagementReports)

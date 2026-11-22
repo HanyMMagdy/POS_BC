@@ -32,6 +32,10 @@ page 50204 "POS Receipt Card"
                 {
                     ApplicationArea = All;
                 }
+                field("Shift No."; Rec."Shift No.")
+                {
+                    ApplicationArea = All;
+                }
                 field("Cashier ID"; Rec."Cashier ID")
                 {
                     ApplicationArea = All;

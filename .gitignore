@@ -1,0 +1,4 @@
+# License signing key: never commit, never send to a customer
+LicenseTools/private_key.pem
+*.pem
+LicenseTools/private_key.xml

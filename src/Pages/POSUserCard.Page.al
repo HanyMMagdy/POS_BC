@@ -31,6 +31,11 @@ page 50215 "POS User Card"
                 {
                     ApplicationArea = All;
                 }
+                field("Can Manage Shifts"; Rec."Can Manage Shifts")
+                {
+                    ApplicationArea = All;
+                    //Enabled = Rec."Is Admin";
+                }
                 field(PasswordStatus; PasswordStatusText)
                 {
                     ApplicationArea = All;
