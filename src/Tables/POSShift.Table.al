@@ -138,6 +138,19 @@ table 50213 "POS Shift"
             Caption = 'Note';
             ToolTip = 'A comment about the shift, for example the reason for a cash difference.';
         }
+        field(22; "Return Count"; Integer)
+        {
+            Caption = 'Return Count';
+            Editable = false;
+            ToolTip = 'The number of returns (refunds) done in this shift.';
+        }
+        field(23; "Return Amount"; Decimal)
+        {
+            Caption = 'Return Amount';
+            Editable = false;
+            AutoFormatType = 1;
+            ToolTip = 'The value of the returns done in this shift, as a negative number. It is already taken off Total Sales and the payment totals.';
+        }
     }
 
     keys
@@ -167,10 +180,17 @@ table 50213 "POS Shift"
     var
         Header: Record "POS Receipt Header";
     begin
-        Header.SetCurrentKey("Shift No.", Status);
+        Header.SetCurrentKey("Shift No.", Status, "Receipt Type");
         Header.SetRange("Shift No.", "Shift No.");
         Header.SetRange(Status, Header.Status::Posted);
+        // Receipt Count counts sales only; returns are counted on their own. Totals are net: a return is negative and takes itself off.
+        Header.SetRange("Receipt Type", Header."Receipt Type"::Sale);
         "Receipt Count" := Header.Count();
+        Header.SetRange("Receipt Type", Header."Receipt Type"::Return);
+        "Return Count" := Header.Count();
+        Header.CalcSums("Total Amount");
+        "Return Amount" := Header."Total Amount";
+        Header.SetRange("Receipt Type");
         Header.CalcSums("Total Amount", "Discount Amount", "VAT Amount", "Change Amount");
         "Total Sales" := Header."Total Amount";
         "Discount Amount" := Header."Discount Amount";

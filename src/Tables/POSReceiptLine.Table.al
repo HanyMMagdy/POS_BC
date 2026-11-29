@@ -95,6 +95,18 @@ table 50203 "POS Receipt Line"
             CalcFormula = lookup("POS Receipt Header"."POS No." where("No." = field("Receipt No.")));
             Editable = false;
         }
+        field(30; "Return of Receipt No."; Code[20])
+        {
+            Caption = 'Return of Receipt No.';
+            Editable = false;
+            ToolTip = 'On a return line, the sale the item is returned from.';
+        }
+        field(31; "Return of Line No."; Integer)
+        {
+            Caption = 'Return of Line No.';
+            Editable = false;
+            ToolTip = 'On a return line, the line of that sale.';
+        }
     }
 
     keys
@@ -105,6 +117,10 @@ table 50203 "POS Receipt Line"
         }
         key(Item; "Receipt No.", "Item No.")
         {
+        }
+        key(ByReturn; "Return of Receipt No.", "Return of Line No.")
+        {
+            SumIndexFields = Quantity;
         }
     }
 }

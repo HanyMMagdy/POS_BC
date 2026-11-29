@@ -42,6 +42,8 @@ permissionset 50200 "POS - ALL"
         codeunit "POS Screen Design Mgt" = X,
         codeunit "POS Shift Management" = X,
         codeunit "POS License Management" = X,
+        codeunit "POS Return Management" = X,
+        codeunit "POS Post Return" = X,
         codeunit "POS Install" = X,
         page "POS Register" = X,
         page "POS Setup" = X,
@@ -74,6 +76,7 @@ permissionset 50200 "POS - ALL"
         report "POS Item Sales" = X,
         report "POS Discount Report" = X,
         report "POS Voided Receipts" = X,
+        report "POS Returns and Refunds" = X,
         report "POS Sales by Store" = X,
         report "POS Sales by Terminal" = X,
         report "POS Z-Report" = X;

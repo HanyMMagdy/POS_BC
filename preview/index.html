@@ -68,7 +68,18 @@
   var recs = {};
 
   function newReceipt() { receipt = { no: 'R' + String(seq++).padStart(5, '0'), status: 'Open', onHold: false, customerNo: 'CASH', customerName: 'Walk-in customer', lines: [], payments: [], cashier: 'HANY', date: '2026-11-10', time: '17:45', invoiceNo: '', itemCount: 0, subtotal: 0, discount: 0, vat: 0, total: 0, tendered: 0, change: 0, terminal: '', storeNo: '', store: {}, deliveryClientNo: '', deliveryClientName: '', deliveryDriverNo: '', deliveryDriverName: '', deliveryStatus: '' }; if (sess.loggedIn) stamp(); }
-  function r2(n) { return Math.round(n * 100) / 100; }
+  function r2(n) { return (n < 0 ? -1 : 1) * Math.round((Math.abs(n) + Number.EPSILON) * 100) / 100; }   // halves round away from zero, like Round() in AL
+  function retOriginal(no) {
+    var o = posted.filter(function (x) { return x.no === no && !x.isReturn; })[0];
+    if (!o) throw new Error('Receipt ' + no + ' is not a completed sale. Only a completed sale can be returned.');
+    if (o.deliveryClientNo || (stores[o.storeNo] && stores[o.storeNo].delivery)) throw new Error('Receipt ' + no + ' is a delivery sale. Returns of delivery sales are not done on the register.');
+    return o;
+  }
+  function retQty(no, lineNo) {
+    var q = 0;
+    posted.forEach(function (x) { if (x.isReturn && x.returnOf === no) x.lines.forEach(function (l) { if (l.origLineNo === lineNo) q -= l.qty; }); });
+    return q;
+  }
   function calc() {
     var base = {}, sub = 0, disc = 0, vat = 0;
     receipt.lines.forEach(function (l) {
@@ -99,7 +110,7 @@
   function canShift() { return !!sess.canShift; }
   function fmtAt(d) { var p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function shiftJson(x, detailed) {
-    var o = { no: x.no, terminalNo: x.terminalNo, storeNo: x.storeNo, status: x.open ? 'Open' : 'Closed', open: x.open, openedBy: x.openedBy, openedAt: x.openedAt, receipts: x.receipts, totalSales: r2(x.total) };
+    var o = { no: x.no, terminalNo: x.terminalNo, storeNo: x.storeNo, status: x.open ? 'Open' : 'Closed', open: x.open, openedBy: x.openedBy, openedAt: x.openedAt, receipts: x.receipts, totalSales: r2(x.total), returnCount: x.rets || 0, returnAmount: r2(x.retAmt || 0) };
     if (!detailed) return o;
     o.openingCash = x.opening; o.cashSales = r2(x.cash); o.cardSales = r2(x.card); o.otherSales = 0; o.expectedCash = r2(x.opening + x.cash);
     o.discounts = r2(x.disc); o.vat = r2(x.vat); o.changeGiven = r2(x.change);
@@ -222,7 +233,7 @@
         receipt.payments = p.payments.map(function (x) { return { method: x.method, description: x.method === 'CASH' ? 'Cash' : 'Card', amount: x.amount, applied: x.amount }; });
         receipt.tendered = r2(paid); receipt.change = r2(Math.max(0, paid - receipt.total));
         if (shNow) { var cardPaid = 0; p.payments.forEach(function (x) { if (x.method !== 'CASH') cardPaid += x.amount; }); shNow.receipts++; shNow.total += receipt.total; shNow.card += cardPaid; shNow.cash += receipt.total - cardPaid; shNow.disc += receipt.discount; shNow.vat += receipt.vat; shNow.change += receipt.change; } receipt.status = 'Posted'; receipt.invoiceNo = '103' + (1000 + seq);
-        var doneR = receipt; res.receiptDone = doneR; newReceipt(); res.message = { type: 'success', text: doneR.deliveryOrderNo ? 'Sale completed. Delivery order ' + doneR.deliveryOrderNo + ' created.' : 'Sale completed.' }; break; }
+        var doneR = receipt; posted.push(doneR); res.receiptDone = doneR; newReceipt(); res.message = { type: 'success', text: doneR.deliveryOrderNo ? 'Sale completed. Delivery order ' + doneR.deliveryOrderNo + ' created.' : 'Sale completed.' }; break; }
       case 'set-theme': cfg.themeCode = p.code; break;
       case 'set-design': if (DESIGN_CODES.indexOf(p.code) > -1) { sess.design = p.code; if (p.remember) users[sess.userName].design = p.code; } break;
       case 'shift-status': { var cur = openShift(); if (cur) res.shift = shiftJson(cur, canShift()); res.openPanel = 'shift'; break; }
@@ -242,6 +253,48 @@
         os.open = false; os.closing = p.closingCash; os.closedBy = sess.userName; os.closedAt = fmtAt(new Date());
         res.zReport = shiftJson(os, true);
         res.message = { type: 'success', text: 'Shift ' + os.no + ' closed. Cash difference: ' + res.zReport.difference.toFixed(2) + '.' }; break; }
+      case 'return-search': {
+        if (!sess.isAdmin) throw new Error('This action needs an administrator.');
+        var t = (p.text || '').toLowerCase();
+        res.returnReceipts = posted.filter(function (x) { return !x.isReturn && (!t || x.no.toLowerCase().indexOf(t) > -1 || (x.customerName || '').toLowerCase().indexOf(t) > -1); })
+          .slice().reverse().slice(0, 30).map(function (x) { return { no: x.no, date: x.date, time: x.time, customerName: x.customerName, store: x.storeNo, terminal: x.terminal, lines: x.lines.length, total: x.total }; });
+        break; }
+      case 'return-open': {
+        if (!sess.isAdmin) throw new Error('This action needs an administrator.');
+        var o = retOriginal(p.receiptNo);
+        var any = false;
+        var rl = o.lines.map(function (l) { var rq = retQty(o.no, l.lineNo); if (l.qty - rq > 0) any = true; return { lineNo: l.lineNo, itemNo: l.itemNo, description: l.description, uom: l.uom, sold: l.qty, returned: rq, returnable: l.qty - rq, unitPrice: l.unitPrice, discountPct: l.discountPct, vatPct: l.vatPct }; });
+        if (!any) throw new Error('Everything on receipt ' + o.no + ' has already been returned.');
+        var mainM = o.payments.slice().sort(function (a, b) { return b.applied - a.applied; })[0];
+        res.returnReceipt = { no: o.no, date: o.date, time: o.time, customerName: o.customerName, store: o.storeNo, terminal: o.terminal, lines: o.lines.length, total: o.total, customerNo: o.customerNo, invoiceNo: o.invoiceNo, payments: o.payments.map(function (x) { return { method: x.method, description: x.description, amount: x.applied }; }), defaultMethod: mainM ? mainM.method : '' };
+        res.returnReceipt.lines = rl;
+        break; }
+      case 'return-post': {
+        if (!sess.isAdmin) throw new Error('This action needs an administrator.');
+        var og = retOriginal(p.receiptNo);
+        if (!p.method) throw new Error('Choose how the refund is paid.');
+        var shR = openShift();
+        if (!shR) throw new Error('There is no open shift on this terminal.');
+        var chosen = (p.lines || []).filter(function (x) { return x.qty > 0; });
+        if (!chosen.length) throw new Error('Choose at least one item and quantity to return.');
+        var ret = { no: 'R' + String(seq++).padStart(5, '0'), status: 'Posted', onHold: false, isReturn: true, returnOf: og.no, returnReason: p.reason || '', customerNo: og.customerNo, customerName: og.customerName, lines: [], payments: [], cashier: sess.userName, date: og.date, time: '18:05', terminal: termKey(), storeNo: sess.terminal.storeNo, store: stores[sess.terminal.storeNo] || {}, deliveryClientNo: '', deliveryClientName: '', deliveryDriverNo: '', deliveryDriverName: '', deliveryOrderNo: '', change: 0 };
+        var sv = receipt; receipt = ret;
+        chosen.forEach(function (c) {
+          var ol = og.lines.filter(function (l) { return l.lineNo === c.lineNo; })[0];
+          if (!ol) throw new Error('Line ' + c.lineNo + ' is not on receipt ' + og.no + '.');
+          var left = ol.qty - retQty(og.no, ol.lineNo);
+          if (c.qty > left) throw new Error('You can return at most ' + left + ' of ' + ol.description + ' (sold ' + ol.qty + ', already returned ' + (ol.qty - left) + ').');
+          ret.lines.push({ lineNo: (ret.lines.length + 1) * 10000, origLineNo: ol.lineNo, itemNo: ol.itemNo, description: ol.description, uom: ol.uom, qty: -c.qty, unitPrice: ol.unitPrice, discountPct: ol.discountPct, discountAmount: 0, lineAmount: 0, vatPct: ol.vatPct });
+        });
+        calc(); receipt = sv;
+        ret.invoiceNo = '104' + (1000 + seq);
+        ret.payments = [{ method: p.method, description: p.method === 'CASH' ? 'Cash' : 'Card', amount: ret.total, applied: ret.total }];
+        ret.tendered = ret.total; ret.itemCount = ret.lines.reduce(function (s2, l) { return s2 + l.qty; }, 0);
+        shR.rets = (shR.rets || 0) + 1; shR.retAmt = (shR.retAmt || 0) + ret.total; shR.total += ret.total; shR.disc += ret.discount; shR.vat += ret.vat;
+        if (p.method === 'CASH') shR.cash += ret.total; else shR.card += ret.total;
+        posted.push(ret); res.receiptDone = ret;
+        res.message = { type: 'success', text: 'Return ' + ret.no + ' completed. Credit memo ' + ret.invoiceNo + ' posted and ' + (-ret.total).toFixed(2) + ' refunded.' };
+        break; }
       case 'reprint-last': res.receiptDone = posted[posted.length - 1] || receipt; break;
       default: throw new Error('Unknown POS action ' + action + '.');
     }

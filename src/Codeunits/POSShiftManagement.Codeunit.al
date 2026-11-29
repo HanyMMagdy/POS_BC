@@ -123,6 +123,8 @@ codeunit 50213 "POS Shift Management"
         Obj.Add('openedAt', FormatStamp(Shift."Opened At"));
         Obj.Add('receipts', Shift."Receipt Count");
         Obj.Add('totalSales', Shift."Total Sales");
+        Obj.Add('returnCount', Shift."Return Count");
+        Obj.Add('returnAmount', Shift."Return Amount");
         if not Detailed then
             exit(Obj);
 

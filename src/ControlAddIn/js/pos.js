@@ -443,7 +443,7 @@
       idleMinutes: typeof se.idleMinutes === 'number' ? se.idleMinutes : null,
       design: se.design || '',
       canShift: !!se.canShift, requireShift: !!se.requireShift, shift: se.shift || null,
-      licenseNotice: se.licenseNotice || '',
+      //licenseNotice: se.licenseNotice || '',
       defaultCustomerNo: se.defaultCustomerNo || '', defaultCustomerName: se.defaultCustomerName || ''
     };
     if (S.session.loggedIn) { applyDesign(S.session.design); }
@@ -522,6 +522,14 @@
     if (r.clients) { S.clients = r.clients; renderClientList(); }
     if (r.drivers) { S.drivers = r.drivers; renderDriverList(); }
     if (r.held) { S.held = r.held; }
+    if (r.returnReceipts && S.modal && S.modal.type === 'return') {
+      S.modal.list = r.returnReceipts; S.modal.loaded = true; renderReturnList();
+    }
+    if (r.returnReceipt && S.modal && S.modal.type === 'return') {
+      S.modal.r = r.returnReceipt; S.modal.stage = 'detail'; S.modal.qty = {};
+      S.modal.method = r.returnReceipt.defaultMethod || ((S.cfg.paymentMethods[0] || {}).code || '');
+      renderModal();
+    }
     if (typeof r.heldCount === 'number') { S.heldCount = r.heldCount; renderTopbar(); }
 
     if (r.receiptDone) {
@@ -575,6 +583,7 @@
       '<button class="btn ghost" data-act="open-shift" id="shiftBtn">Shift</button>' +
       '<button class="btn ghost" data-act="open-held">Held <span class="badge" id="heldBadge">0</span></button>' +
       '<button class="btn ghost" data-act="last-receipt">Last receipt</button>' +
+      '<button class="btn ghost admin-only" data-act="open-return" id="returnBtn">Return</button>' +
       '<button class="btn ghost danger admin-only" data-act="ask-void">Cancel sale</button>' +
       '<button class="btn ghost" data-act="logout" id="logoutBtn" hidden>Sign out</button>' +
       '</div>' +
@@ -815,6 +824,7 @@
       case 'designs': body = designsModal(); break;
       case 'shift': body = shiftModal(S.modal); break;
       case 'zreport': body = zreportModal(S.modal.z); break;
+      case 'return': body = returnModal(m); break;
     }
     host.innerHTML = '<div class="overlay" data-act="overlay"><div class="modal modal-' + m.type + '" role="dialog">' + body + '</div></div>';
     if (m.type === 'customers') {
@@ -829,6 +839,11 @@
     }
     if (m.type === 'drivers') { renderDriverList(); }
     if (m.type === 'payment') { renderPaymentState(); }
+    if (m.type === 'return' && m.stage !== 'detail') {
+      var rq = $('#ret-q');
+      if (rq) { rq.focus(); }
+      renderReturnList();
+    }
   }
 
   function keypadGrid() {
@@ -1065,7 +1080,8 @@
              : '<p class="hint">Only an administrator, or a user allowed to manage shifts, can open a shift.</p>');
     }
     var rows = kvRow('Shift', '#' + sh.no) + kvRow('Opened', sh.openedAt + ' by ' + sh.openedBy) +
-      kvRow('Receipts', String(sh.receipts)) + kvRow('Sales so far', money(sh.totalSales));
+      kvRow('Receipts', String(sh.receipts)) + (sh.returnCount ? kvRow('Returns (' + sh.returnCount + ')', money(sh.returnAmount)) : '') +
+      kvRow('Sales so far', money(sh.totalSales));
     if (can) {
       rows += kvRow('Opening cash', money(sh.openingCash)) + kvRow('Cash sales', money(sh.cashSales)) +
         kvRow('Card sales', money(sh.cardSales)) + kvRow('Other sales', money(sh.otherSales)) +
@@ -1091,6 +1107,7 @@
       '<div class="r-center small">Closed ' + esc(z.closedAt) + ' by ' + esc(z.closedBy) + '</div>' +
       '<hr>' +
       '<div class="r-row"><span>Receipts</span><span>' + esc(z.receipts) + '</span></div>' +
+      (z.returnCount ? '<div class="r-row"><span>Returns (' + esc(z.returnCount) + ')</span><span>' + money(z.returnAmount) + '</span></div>' : '') +
       '<div class="r-row"><span>Discounts given</span><span>' + money(z.discounts) + '</span></div>' +
       '<div class="r-row"><span>VAT included</span><span>' + money(z.vat) + '</span></div>' +
       '<div class="r-row r-total"><span>TOTAL SALES' + cur + '</span><span>' + money(z.totalSales) + '</span></div>' +
@@ -1114,14 +1131,104 @@
       '<button class="btn primary big" data-act="close-modal">Done</button></div>';
   }
 
+  // ---- returns and refunds (administrator only)
+  function returnModal(m) {
+    var head = '<div class="m-head"><h2>Return / refund</h2><button class="x" data-act="close-modal">&times;</button></div>';
+    if (m.stage !== 'detail' || !m.r) {
+      return head +
+        '<input id="ret-q" class="text" type="text" placeholder="Receipt number or customer name" autocomplete="off" value="' + esc(m.text || '') + '">' +
+        '<div class="hint">Find the sale the items were bought in. Only completed sales that still have items to return are listed.</div>' +
+        '<div class="list" id="ret-list"></div>';
+    }
+    var r = m.r;
+    var sel = returnTotals(m);
+    var lines = r.lines.map(function (l) {
+      var q = m.qty[l.lineNo] || 0;
+      var none = l.returnable <= 0;
+      return '<div class="ret-line' + (q > 0 ? ' on' : '') + (none ? ' none' : '') + '">' +
+        '<div class="r-main"><b>' + esc(l.description) + '</b>' +
+        '<small>Sold ' + qtyText(l.sold) + ' x ' + money(l.unitPrice) + (l.discountPct ? ' (-' + qtyText(l.discountPct) + '%)' : '') +
+        (l.returned ? ' - already returned ' + qtyText(l.returned) : '') + '</small></div>' +
+        (none ? '<span class="r-side">Returned</span>' :
+          '<div class="ret-step">' +
+          '<button class="tool" data-act="ret-dec" data-line="' + l.lineNo + '"' + (q <= 0 ? ' disabled' : '') + '>&minus;</button>' +
+          '<span class="ret-q" id="rq-' + l.lineNo + '">' + qtyText(q) + '</span>' +
+          '<button class="tool" data-act="ret-inc" data-line="' + l.lineNo + '"' + (q >= l.returnable ? ' disabled' : '') + '>+</button>' +
+          '<button class="btn small" data-act="ret-line-all" data-line="' + l.lineNo + '">All ' + qtyText(l.returnable) + '</button></div>') +
+        '</div>';
+    }).join('');
+    var methods = S.cfg.paymentMethods.map(function (p) {
+      return '<button class="method' + (m.method === p.code ? ' on' : '') + '" data-act="ret-method" data-code="' + esc(p.code) + '">' + esc(p.description || p.code) + '</button>';
+    }).join('');
+    return head +
+      '<div class="hint">Receipt <b>' + esc(r.no) + '</b> - ' + esc(r.date) + ' ' + esc(r.time) + (r.customerName ? ' - ' + esc(r.customerName) : '') + ' - total ' + money(r.total) + '</div>' +
+      '<div class="ret-tools"><button class="btn small" data-act="ret-all">Return all</button><button class="btn small" data-act="ret-clear">Clear</button>' +
+      '<button class="btn small" data-act="ret-back">Other receipt</button></div>' +
+      '<div class="list ret-lines">' + lines + '</div>' +
+      '<div class="hint">Refund paid by</div><div class="method-row">' + methods + '</div>' +
+      '<input id="ret-reason" class="text" type="text" maxlength="100" placeholder="Reason (optional)" autocomplete="off" value="' + esc(m.reason || '') + '">' +
+      '<div class="kv"><div class="kv-row strong" id="ret-total"><span>Refund to give back' + (sel.count ? ' (' + sel.count + ' item' + (sel.count === 1 ? '' : 's') + ')' : '') + '</span><b>' + money(sel.total) + '</b></div></div>' +
+      '<div class="m-foot"><button class="btn" data-act="close-modal">Cancel</button>' +
+      '<button class="btn danger-fill big" data-act="ret-confirm" id="ret-confirm"' + (sel.count ? '' : ' disabled') + '>Refund ' + money(sel.total) + '</button></div>';
+  }
+
+  // What the chosen quantities refund: the price and discount of the original sale, plus its VAT (rounded like the posting does).
+  function returnTotals(m) {
+    var base = 0, vat = 0, count = 0, byPct = {};
+    if (m && m.r) {
+      m.r.lines.forEach(function (l) {
+        var q = m.qty[l.lineNo] || 0;
+        if (q <= 0) { return; }
+        count += q;
+        var amt = round2(q * l.unitPrice) - round2(q * l.unitPrice * (l.discountPct || 0) / 100);
+        base += amt;
+        byPct[l.vatPct] = (byPct[l.vatPct] || 0) + amt;
+      });
+      Object.keys(byPct).forEach(function (p) { vat += round2(byPct[p] * Number(p) / 100); });
+    }
+    return { total: round2(base + vat), count: count };
+  }
+
+  function renderReturnList() {
+    var el = $('#ret-list');
+    if (!el || !S.modal || S.modal.type !== 'return') { return; }
+    var list = S.modal.list || [];
+    if (!list.length) { el.innerHTML = '<div class="empty">' + (S.modal.loaded ? 'No completed sale matches.' : 'Loading...') + '</div>'; return; }
+    el.innerHTML = list.map(function (h) {
+      return '<button class="row" data-act="ret-pick" data-no="' + esc(h.no) + '">' +
+        '<span class="r-main"><b>' + esc(h.no) + '</b><small>' + esc(h.date) + ' ' + esc(h.time) + ' - ' + esc(h.customerName || '') + ' - terminal ' + esc(h.terminal || '') + '</small></span>' +
+        '<span class="r-side">' + money(h.total) + '</span></button>';
+    }).join('');
+  }
+
+  function retSetQty(lineNo, q) {
+    var m = S.modal;
+    if (!m || m.type !== 'return' || !m.r) { return; }
+    var line = null;
+    m.r.lines.forEach(function (l) { if (String(l.lineNo) === String(lineNo)) { line = l; } });
+    if (!line) { return; }
+    m.qty[line.lineNo] = Math.max(0, Math.min(line.returnable, q));
+    renderModal();
+  }
+
+  function retAll(on) {
+    var m = S.modal;
+    if (!m || !m.r) { return; }
+    m.r.lines.forEach(function (l) { m.qty[l.lineNo] = on ? Math.max(0, l.returnable) : 0; });
+    renderModal();
+  }
+
   // ---- receipt
   function receiptModal(r) {
     var change = r.change > 0
       ? '<div class="change-due"><span>Change to give</span><b>' + money(r.change) + '</b></div>' : '';
-    return '<div class="m-head"><h2>Sale complete</h2></div>' + change +
+    if (r.isReturn) {
+      change = '<div class="change-due"><span>Refund to give back</span><b>' + money(-r.total) + '</b></div>';
+    }
+    return '<div class="m-head"><h2>' + (r.isReturn ? 'Return complete' : 'Sale complete') + '</h2></div>' + change +
       '<div class="rcpt-wrap">' + receiptHtml(r) + '</div>' +
       '<div class="m-foot"><button class="btn" data-act="print-receipt">Print receipt</button>' +
-      '<button class="btn primary big" data-act="close-modal">New sale</button></div>';
+      '<button class="btn primary big" data-act="close-modal">' + (r.isReturn ? 'Done' : 'New sale') + '</button></div>';
   }
 
   function receiptHtml(r) {
@@ -1148,7 +1255,9 @@
       (st && st.address ? '<div class="r-center small">' + esc(st.address) + '</div>' : '') +
       (st && st.phone ? '<div class="r-center small">Tel ' + esc(st.phone) + '</div>' : '') +
       (st && st.taxNo ? '<div class="r-center small">Tax reg. ' + esc(st.taxNo) + '</div>' : '') +
+      (r.isReturn ? '<div class="r-center"><b>RETURN</b></div>' : '') +
       '<div class="r-center">Receipt ' + esc(r.no) + '</div>' +
+      (r.isReturn && r.returnOf ? '<div class="r-center small">Return of receipt ' + esc(r.returnOf) + '</div>' : '') +
       '<div class="r-center">' + esc(r.date) + ' ' + esc(r.time) + '</div>' +
       '<div class="r-center">Cashier: ' + esc(r.cashier) + (r.terminal ? '   Terminal: ' + esc(r.terminal) : '') + '</div>' +
       (r.deliveryClientName
@@ -1160,10 +1269,11 @@
       '<div class="r-row"><span>Subtotal</span><span>' + money(r.subtotal) + '</span></div>' +
       (r.discount ? '<div class="r-row"><span>Discounts included</span><span>' + money(r.discount) + '</span></div>' : '') +
       '<div class="r-row"><span>VAT</span><span>' + money(r.vat) + '</span></div>' +
-      '<div class="r-row r-total"><span>TOTAL' + cur + '</span><span>' + money(r.total) + '</span></div>' +
+      '<div class="r-row r-total"><span>' + (r.isReturn ? 'REFUND' : 'TOTAL') + cur + '</span><span>' + money(r.total) + '</span></div>' +
+      (r.isReturn && r.returnReason ? '<div class="r-center small">Reason: ' + esc(r.returnReason) + '</div>' : '') +
       '<hr>' + pays +
       (r.change > 0 ? '<div class="r-row"><span>Change</span><span>' + money(r.change) + '</span></div>' : '') +
-      (r.invoiceNo ? '<hr><div class="r-center small">Invoice ' + esc(r.invoiceNo) + '</div>' : '') +
+      (r.invoiceNo ? '<hr><div class="r-center small">' + (r.isReturn ? 'Credit memo ' : 'Invoice ') + esc(r.invoiceNo) + '</div>' : '') +
       (S.cfg.footer ? '<div class="r-center">' + esc(S.cfg.footer) + '</div>' : '') +
       pic(S.cfg.footerPicture, 'r-pic-foot') +
       '</div>';
@@ -1231,7 +1341,7 @@
     var act = t.getAttribute('data-act');
     var d = t.dataset;
     if (act === 'overlay') {
-      if (e.target === t && S.modal && (S.modal.type === 'customers' || S.modal.type === 'clients' || S.modal.type === 'drivers' || S.modal.type === 'held' || S.modal.type === 'confirm' || S.modal.type === 'themes' || S.modal.type === 'designs' || S.modal.type === 'shift' || S.modal.type === 'zreport')) { closeModal(); }
+      if (e.target === t && S.modal && (S.modal.type === 'customers' || S.modal.type === 'clients' || S.modal.type === 'drivers' || S.modal.type === 'held' || S.modal.type === 'confirm' || S.modal.type === 'themes' || S.modal.type === 'designs' || S.modal.type === 'shift' || S.modal.type === 'zreport' || S.modal.type === 'return')) { closeModal(); }
       return;
     }
     if (t.disabled) { return; }
@@ -1279,6 +1389,28 @@
         break;
       case 'pick-driver': closeModal(); send('set-driver', { driverNo: d.no }); break;
       case 'open-shift': send('shift-status'); break;
+      case 'open-return':
+        if (!S.session.isAdmin) { toast('error', 'Only an administrator can do returns and refunds.'); break; }
+        if (S.receipt && S.receipt.lines && S.receipt.lines.length) { toast('error', 'Finish, hold or cancel the sale on the screen before doing a return.'); break; }
+        openModal({ type: 'return', stage: 'search', list: [], loaded: false, text: '', qty: {}, r: null, method: '', reason: '' });
+        send('return-search', { text: '' });
+        break;
+      case 'ret-pick': send('return-open', { receiptNo: d.no }); break;
+      case 'ret-back': S.modal.stage = 'search'; S.modal.r = null; renderModal(); send('return-search', { text: S.modal.text || '' }); break;
+      case 'ret-inc': { var ri = (S.modal.qty[d.line] || 0); retSetQty(d.line, ri + 1); break; }
+      case 'ret-dec': { var rd = (S.modal.qty[d.line] || 0); retSetQty(d.line, rd - 1 < 0 ? 0 : rd - 1); break; }
+      case 'ret-line-all': { var rl = null; S.modal.r.lines.forEach(function (l) { if (String(l.lineNo) === String(d.line)) { rl = l; } }); if (rl) { retSetQty(rl.lineNo, rl.returnable); } break; }
+      case 'ret-all': retAll(true); break;
+      case 'ret-clear': retAll(false); break;
+      case 'ret-method': S.modal.method = d.code; renderModal(); break;
+      case 'ret-confirm': {
+        var rm = S.modal, rlines = [];
+        Object.keys(rm.qty).forEach(function (k) { if (rm.qty[k] > 0) { rlines.push({ lineNo: Number(k), qty: rm.qty[k] }); } });
+        if (!rlines.length) { toast('error', 'Choose at least one item and quantity to return.'); break; }
+        if (!rm.method) { toast('error', 'Choose how the refund is paid.'); break; }
+        send('return-post', { receiptNo: rm.r.no, lines: rlines, method: rm.method, reason: rm.reason || '' });
+        break;
+      }
       case 'shift-start':
         openModal({ type: 'keypad', mode: 'shift-open', title: 'Open shift - opening cash', buf: '', hint: 'Enter the cash (float) in the drawer. Enter 0 if the drawer is empty.' });
         break;
@@ -1387,7 +1519,7 @@
     }
 
     if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
-    if (m.type === 'customers' || m.type === 'clients') { return; }
+    if (m.type === 'customers' || m.type === 'clients' || m.type === 'return') { return; }
 
     if (m.type === 'keypad' || m.type === 'payment') {
       if (/^[0-9]$/.test(e.key) || e.key === '.' || e.key === ',') { e.preventDefault(); keypadKey(e.key === ',' ? '.' : e.key); }
@@ -1412,6 +1544,13 @@
       clearTimeout(S.custTimer);
       S.custTimer = setTimeout(function () { send('search-clients', { text: cvalue }); }, 250);
     }
+    if (e.target && e.target.id === 'ret-q') {
+      var rvalue = e.target.value;
+      if (S.modal && S.modal.type === 'return') { S.modal.text = rvalue; }
+      clearTimeout(S.custTimer);
+      S.custTimer = setTimeout(function () { send('return-search', { text: rvalue }); }, 250);
+    }
+    if (e.target && e.target.id === 'ret-reason' && S.modal && S.modal.type === 'return') { S.modal.reason = e.target.value; }
     if (e.target && e.target.id === 'cust-q') {
       var value = e.target.value;
       clearTimeout(S.custTimer);
@@ -1423,4 +1562,4 @@
   window.POS = { start: start };
   window.Initialize = initialize;   // called by AL: CurrPage.POS.Initialize(...)
   window.Apply = apply;             // called by AL: CurrPage.POS.Apply(...)
-})();
+})();

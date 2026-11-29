@@ -133,7 +133,14 @@ codeunit 50201 "POS Json Builder"
             Obj.Add('time', Format(Header."Posted At", 0, '<Hours24,2>:<Minutes,2>'))
         else
             Obj.Add('time', Format(Header."Created At", 0, '<Hours24,2>:<Minutes,2>'));
-        Obj.Add('invoiceNo', Header."Posted Sales Invoice No.");
+        Obj.Add('isReturn', Header."Receipt Type" = Header."Receipt Type"::Return);
+        if Header."Receipt Type" = Header."Receipt Type"::Return then begin
+            // A return shows the credit memo it created where a sale shows its invoice.
+            Obj.Add('invoiceNo', Header."Posted Credit Memo No.");
+            Obj.Add('returnOf', Header."Return of Receipt No.");
+            Obj.Add('returnReason', Header."Return Reason");
+        end else
+            Obj.Add('invoiceNo', Header."Posted Sales Invoice No.");
         Obj.Add('deliveryClientNo', Header."Delivery Client No.");
         Obj.Add('deliveryClientName', Header."Delivery Client Name");
         Obj.Add('deliveryDriverNo', Header."Delivery Driver No.");

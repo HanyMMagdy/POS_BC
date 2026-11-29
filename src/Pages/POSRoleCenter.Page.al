@@ -339,6 +339,12 @@ page 50209 "POS Role Center"
                     Caption = 'POS Voided Receipts';
                     RunObject = report "POS Voided Receipts";
                 }
+                action(POSReturnsAndRefunds)
+                {
+                    ApplicationArea = All;
+                    Caption = 'POS Returns and Refunds';
+                    RunObject = report "POS Returns and Refunds";
+                }
                 action(POSZReport)
                 {
                     ApplicationArea = All;

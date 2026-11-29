@@ -85,6 +85,14 @@ page 50236 "POS Shift Card"
                 {
                     ApplicationArea = All;
                 }
+                field("Return Count"; Rec."Return Count")
+                {
+                    ApplicationArea = All;
+                }
+                field("Return Amount"; Rec."Return Amount")
+                {
+                    ApplicationArea = All;
+                }
                 field("Total Sales"; Rec."Total Sales")
                 {
                     ApplicationArea = All;

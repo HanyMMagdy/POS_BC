@@ -19,6 +19,7 @@ page 50204 "POS Receipt Card"
                 field("No."; Rec."No.")
                 {
                     ApplicationArea = All;
+                    StyleExpr = RowStyle;
                 }
                 field("Posting Date"; Rec."Posting Date")
                 {
@@ -61,6 +62,28 @@ page 50204 "POS Receipt Card"
                 {
                     ApplicationArea = All;
                 }
+                field(IsRefund; IsRefund)
+                {
+                    ApplicationArea = All;
+                    Caption = 'Refund';
+                    StyleExpr = RowStyle;
+                    ToolTip = 'Yes when this receipt is a return and refund of an earlier sale.';
+                }
+                field("Receipt Type"; Rec."Receipt Type")
+                {
+                    ApplicationArea = All;
+                    StyleExpr = RowStyle;
+                }
+                field("Return of Receipt No."; Rec."Return of Receipt No.")
+                {
+                    ApplicationArea = All;
+                    Visible = IsRefund;
+                }
+                field("Return Reason"; Rec."Return Reason")
+                {
+                    ApplicationArea = All;
+                    Visible = IsRefund;
+                }
                 field("Delivery Status"; Rec."Delivery Status")
                 {
                     ToolTip = 'Specifies the value of the Delivery Status field.', Comment = '%';
@@ -84,6 +107,12 @@ page 50204 "POS Receipt Card"
                 field("Posted Sales Invoice No."; Rec."Posted Sales Invoice No.")
                 {
                     ApplicationArea = All;
+                    Visible = not IsRefund;
+                }
+                field("Posted Credit Memo No."; Rec."Posted Credit Memo No.")
+                {
+                    ApplicationArea = All;
+                    Visible = IsRefund;
                 }
             }
             part(Lines; "POS Receipt Subform")
@@ -179,4 +208,17 @@ page 50204 "POS Receipt Card"
             }
         }
     }
+
+    trigger OnAfterGetRecord()
+    begin
+        IsRefund := Rec."Receipt Type" = Rec."Receipt Type"::Return;
+        if IsRefund then
+            RowStyle := 'Attention'
+        else
+            RowStyle := '';
+    end;
+
+    var
+        IsRefund: Boolean;
+        RowStyle: Text;
 }

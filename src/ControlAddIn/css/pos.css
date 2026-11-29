@@ -178,6 +178,7 @@ kbd { font: 11px/1 ui-monospace, Consolas, monospace; padding: 3px 5px; border-r
 .modal-receipt { width: min(400px, 100%); }
 .modal-customers, .modal-clients, .modal-drivers, .modal-held { width: min(520px, 100%); }
 .modal-shift, .modal-zreport { width: min(420px, 100%); }
+.modal-return { width: min(620px, 100%); }
 .m-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .m-head h2 { margin: 0; font-size: 18px; }
 .x { width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; font-size: 24px; line-height: 1; color: var(--muted); }
@@ -369,3 +370,16 @@ button.row:hover { background: var(--hover); }
 .kv-row span { color: var(--muted); }
 .kv-row.strong { background: var(--accent-soft); color: var(--accent); }
 .kv-row.strong span { color: inherit; }
+
+/* returns and refunds */
+.ret-tools { display: flex; gap: 8px; }
+.ret-lines { max-height: 300px; }
+.ret-line { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.ret-line.on { background: var(--accent-soft); }
+.ret-line.none { opacity: .55; }
+.ret-step { display: flex; align-items: center; gap: 6px; }
+.ret-step .tool { width: 34px; height: 34px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; }
+.ret-step .tool:disabled { opacity: .35; }
+.ret-q { min-width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.method.on { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.kv-row b { font-variant-numeric: tabular-nums; }

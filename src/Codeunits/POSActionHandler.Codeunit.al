@@ -18,6 +18,7 @@ codeunit 50202 "POS Action Handler"
         ScreenDesignMgt: Codeunit "POS Screen Design Mgt";
         ShiftMgt: Codeunit "POS Shift Management";
         LicenseMgt: Codeunit "POS License Management";
+        ReturnMgt: Codeunit "POS Return Management";
         LoginError: Text;
         PayloadObj: JsonObject;
         Response: JsonObject;
@@ -40,6 +41,8 @@ codeunit 50202 "POS Action Handler"
         ShiftOpenedMsg: Label 'Shift %1 opened with %2 in the drawer.', Comment = '%1 = shift no., %2 = opening cash';
         ShiftClosedMsg: Label 'Shift %1 closed. Cash difference: %2.', Comment = '%1 = shift no., %2 = difference';
         EnterClosingCashErr: Label 'Enter the cash counted in the drawer.';
+        ReturnNothingErr: Label 'Choose at least one item and quantity to return.';
+        ReturnDoneMsg: Label 'Return %1 completed. Credit memo %2 posted and %3 refunded.', Comment = '%1 = return receipt no., %2 = posted credit memo no., %3 = refund amount';
 
     procedure SetRequest(NewAction: Text; NewPayload: Text)
     begin
@@ -181,6 +184,12 @@ codeunit 50202 "POS Action Handler"
                 HandleShiftOpen();
             'shift-close':
                 HandleShiftClose();
+            'return-search':
+                Response.Add('returnReceipts', ReturnMgt.SearchReceipts(GetText('text')));
+            'return-open':
+                Response.Add('returnReceipt', ReturnMgt.OpenReceipt(CopyStr(GetText('receiptNo'), 1, 20)));
+            'return-post':
+                HandleReturnPost();
             else
                 Error(UnknownActionErr, RequestAction);
         end;
@@ -397,6 +406,23 @@ codeunit 50202 "POS Action Handler"
             AddMessage('info', StrSubstNo(TakenOverMsg, ReceiptNo, FromCashier))
         else
             AddMessage('info', StrSubstNo(RecalledMsg, ReceiptNo));
+    end;
+
+    /// <summary>
+    /// Posts the return the administrator chose: the lines and quantities, the refund method and an optional reason.
+    /// The return receipt goes back as receiptDone so the register shows and prints it like a sale receipt.
+    /// </summary>
+    local procedure HandleReturnPost()
+    var
+        ReturnHeader: Record "POS Receipt Header";
+        LinesToken: JsonToken;
+    begin
+        POSSession.RequireAdmin();
+        if not PayloadObj.Get('lines', LinesToken) then
+            Error(ReturnNothingErr);
+        ReturnMgt.PostReturn(CopyStr(GetText('receiptNo'), 1, 20), LinesToken.AsArray(), CopyStr(GetText('method'), 1, 10), GetText('reason'), ReturnHeader);
+        Response.Add('receiptDone', JsonBuilder.ReceiptToJson(ReturnHeader));
+        AddMessage('success', StrSubstNo(ReturnDoneMsg, ReturnHeader."No.", ReturnHeader."Posted Credit Memo No.", Format(-ReturnHeader."Total Amount", 0, '<Precision,2:2><Standard Format,0>')));
     end;
 
     local procedure HandleReprintLast()

@@ -173,6 +173,31 @@ table 50202 "POS Receipt Header"
             TableRelation = "POS Shift";
             ToolTip = 'The cashier shift this sale was completed in. It is counted in the Z-Report of that shift.';
         }
+        field(18; "Receipt Type"; Enum "POS Receipt Type")
+        {
+            Caption = 'Receipt Type';
+            Editable = false;
+            ToolTip = 'Sale, or Return for a return and refund. A return has negative quantities and amounts.';
+        }
+        field(19; "Return of Receipt No."; Code[20])
+        {
+            Caption = 'Return of Receipt No.';
+            Editable = false;
+            TableRelation = "POS Receipt Header";
+            ToolTip = 'For a return, the sale that the items were returned from.';
+        }
+        field(27; "Return Reason"; Text[100])
+        {
+            Caption = 'Return Reason';
+            Editable = false;
+            ToolTip = 'The reason the administrator gave for the return.';
+        }
+        field(32; "Posted Credit Memo No."; Code[20])
+        {
+            Caption = 'Posted Credit Memo No.';
+            Editable = false;
+            ToolTip = 'The posted sales credit memo that the return created.';
+        }
 
     }
 
@@ -200,6 +225,13 @@ table 50202 "POS Receipt Header"
         key(ByShift; "Shift No.", Status)
         {
             SumIndexFields = "Total Amount", "Discount Amount", "VAT Amount", "Change Amount";
+        }
+        key(ByShiftType; "Shift No.", Status, "Receipt Type")
+        {
+            SumIndexFields = "Total Amount";
+        }
+        key(ByReturnOf; "Return of Receipt No.")
+        {
         }
     }
 
