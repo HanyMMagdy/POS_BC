@@ -13,10 +13,12 @@ page 50227 "Delivery Role Center"
 
                 part(Activities; "Delivery Activities")
                 {
+                    Visible = ShowDelivery;
                     ApplicationArea = All;
                 }
                 part(ActiveOrders; "Delivery Active Orders")
                 {
+                    Visible = ShowDelivery;
                     ApplicationArea = All;
                 }
             }
@@ -37,6 +39,7 @@ page 50227 "Delivery Role Center"
             }
             action(NewFromReceipt)
             {
+                Visible = ShowDelivery;
                 ApplicationArea = All;
                 Caption = 'New from POS Receipt';
                 Image = NewDocument;
@@ -51,6 +54,7 @@ page 50227 "Delivery Role Center"
             }
             action(NewFromInvoice)
             {
+                Visible = ShowDelivery;
                 ApplicationArea = All;
                 Caption = 'New from Posted Invoice';
                 Image = NewSalesInvoice;
@@ -68,12 +72,14 @@ page 50227 "Delivery Role Center"
         {
             action(AllOrders)
             {
+                Visible = ShowDelivery;
                 ApplicationArea = All;
                 Caption = 'Delivery Orders';
                 RunObject = page "Delivery Orders";
             }
             action(NewOrders)
             {
+                Visible = ShowDelivery;
                 ApplicationArea = All;
                 Caption = 'Assigned Orders';
                 RunObject = page "Delivery Orders";
@@ -81,6 +87,7 @@ page 50227 "Delivery Role Center"
             }
             action(OnTheRoad)
             {
+                Visible = ShowDelivery;
                 ApplicationArea = All;
                 Caption = 'Out for Delivery';
                 RunObject = page "Delivery Orders";
@@ -88,6 +95,7 @@ page 50227 "Delivery Role Center"
             }
             action(FailedOrders)
             {
+                Visible = ShowDelivery;
                 ApplicationArea = All;
                 Caption = 'Failed Deliveries';
                 RunObject = page "Delivery Orders";
@@ -98,8 +106,9 @@ page 50227 "Delivery Role Center"
         {
             group(DeliveryOrders)
             {
+                Visible = ShowDelivery;
                 Caption = 'Delivery';
-                Image = Shipment;
+                Image = Travel;
 
                 action(SectionOrders)
                 {
@@ -122,6 +131,7 @@ page 50227 "Delivery Role Center"
             }
             group(Related)
             {
+                Visible = ShowDelivery;
                 Caption = 'Related';
                 Image = Sales;
 
@@ -200,6 +210,7 @@ page 50227 "Delivery Role Center"
         {
             group(DeliveryReports)
             {
+                Visible = ShowDeliveryReports;
                 Caption = 'Delivery reports';
                 Image = Report;
                 action(RptDeliveryOrder)
@@ -235,4 +246,16 @@ page 50227 "Delivery Role Center"
             }
         }
     }
+
+    /*trigger OnOpenPage()
+    var
+        FeatureMgt: Codeunit "POS Feature Management";
+    begin
+        ShowDelivery := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Delivery);
+        ShowDeliveryReports := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::DeliveryReports);
+    end;*/
+
+    var
+        ShowDelivery: Boolean;
+        ShowDeliveryReports: Boolean;
 }

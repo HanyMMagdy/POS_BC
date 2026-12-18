@@ -17,6 +17,7 @@ page 50209 "POS Role Center"
                 }
                 part(RecentSales; "POS Recent Receipts")
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                     ApplicationArea = All;
                 }
             }
@@ -48,6 +49,7 @@ page 50209 "POS Role Center"
             }
             action(RecallHeld)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Hold);
                 ApplicationArea = All;
                 Caption = 'Receipts on Hold';
                 Image = Reserve;
@@ -57,6 +59,7 @@ page 50209 "POS Role Center"
             }
             action(SoldItems)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                 ApplicationArea = All;
                 Caption = 'Items Sold';
                 Image = Item;
@@ -65,6 +68,7 @@ page 50209 "POS Role Center"
             }
             action(Payments)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                 ApplicationArea = All;
                 Caption = 'Payments';
                 Image = Payment;
@@ -73,6 +77,7 @@ page 50209 "POS Role Center"
             }
             action(Shifts)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Shifts);
                 ApplicationArea = All;
                 Caption = 'Shifts (Z-Reports)';
                 Image = Calendar;
@@ -85,6 +90,7 @@ page 50209 "POS Role Center"
         {
             action(AllReceipts)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                 ApplicationArea = All;
                 Caption = 'POS Receipts';
                 RunObject = page "POS Receipts";
@@ -92,6 +98,7 @@ page 50209 "POS Role Center"
             }
             action(PostedReceipts)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                 ApplicationArea = All;
                 Caption = 'Completed Sales';
                 RunObject = page "POS Receipts";
@@ -100,12 +107,14 @@ page 50209 "POS Role Center"
             }
             action(Customers)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Catalog);
                 ApplicationArea = All;
                 Caption = 'Customers';
                 RunObject = page "Customer List";
             }
             action(Items)
             {
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Catalog);
                 ApplicationArea = All;
                 Caption = 'Items';
                 RunObject = page "Item List";
@@ -127,12 +136,14 @@ page 50209 "POS Role Center"
                 }
                 action(SectionReceipts)
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                     ApplicationArea = All;
                     Caption = 'Receipts';
                     RunObject = page "POS Receipts";
                 }
                 action(SectionHeld)
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Hold);
                     ApplicationArea = All;
                     Caption = 'Receipts on Hold';
                     RunObject = page "POS Receipts";
@@ -140,18 +151,21 @@ page 50209 "POS Role Center"
                 }
                 action(SectionItemsSold)
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                     ApplicationArea = All;
                     Caption = 'Items Sold';
                     RunObject = page "POS Sales Lines";
                 }
                 action(SectionPayments)
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
                     ApplicationArea = All;
                     Caption = 'Payments';
                     RunObject = page "POS Payments";
                 }
                 action(SectionShifts)
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Shifts);
                     ApplicationArea = All;
                     Caption = 'Shifts (Z-Reports)';
                     RunObject = page "POS Shift List";
@@ -159,6 +173,7 @@ page 50209 "POS Role Center"
                 }
                 action(SectionStoreSales)
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Reports);
                     ApplicationArea = All;
                     Caption = 'Sales by Store';
                     RunObject = page "POS Store List";
@@ -166,6 +181,7 @@ page 50209 "POS Role Center"
                 }
                 action(SectionTerminalSales)
                 {
+                    //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Reports);
                     ApplicationArea = All;
                     Caption = 'Sales by Terminal';
                     RunObject = page "POS Terminal List";
@@ -174,8 +190,11 @@ page 50209 "POS Role Center"
             }
             group(Catalog)
             {
+#pragma warning disable AL0573
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Catalog);
+#pragma warning restore AL0573
                 Caption = 'Catalog';
-                Image = Item;
+                Image = ProductDesign;
 
                 action(SectionItems)
                 {
@@ -198,6 +217,9 @@ page 50209 "POS Role Center"
             }
             group(Finance)
             {
+#pragma warning disable AL0573
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Finance);//ShowFinance;
+#pragma warning restore AL0573
                 Caption = 'Finance and Stock';
                 Image = ReferenceData;
 
@@ -232,6 +254,23 @@ page 50209 "POS Role Center"
                     RunObject = page "Chart of Accounts";
                 }
             }
+            group(Consolidation)
+            {
+                Caption = 'Consolidation';
+                Image = Report;
+                action(ConsolidationMatrix)
+                {
+                    ApplicationArea = All;
+                    Caption = 'Consolidation Matrix';
+                    RunObject = page "Consolidation Matrix";
+                }
+                action(ConsolidationCompanies)
+                {
+                    ApplicationArea = All;
+                    Caption = 'Consolidation Companies';
+                    RunObject = page "Cons. Companies";
+                }
+            }
             group(Setup)
             {
                 Caption = 'POS Setup';
@@ -242,6 +281,14 @@ page 50209 "POS Role Center"
                     ApplicationArea = All;
                     Caption = 'POS Setup';
                     RunObject = page "POS Setup";
+                }
+                action(SectionFeatures)
+                {
+                    ApplicationArea = All;
+                    Caption = 'POS Features';
+                    RunObject = page "POS Features";
+                    ToolTip = 'Switch parts of the POS on or off.';
+                    Visible = false;
                 }
                 action(SectionLicense)
                 {
@@ -301,6 +348,9 @@ page 50209 "POS Role Center"
         {
             group(POScashierstorereports)
             {
+#pragma warning disable AL0573
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Reports);
+#pragma warning restore AL0573
                 Caption = 'POS (cashier and store reports)';
                 Image = Report;
                 action(POSDailySalesSummary)
@@ -351,9 +401,19 @@ page 50209 "POS Role Center"
                     Caption = 'POS Z-Report';
                     RunObject = report "POS Z-Report";
                 }
+                action(POSXReport)
+                {
+                    ApplicationArea = All;
+                    Caption = 'POS X-Report';
+                    RunObject = report "POS X-Report";
+                    ToolTip = 'Print the figures so far of the shifts that are open, without closing them.';
+                }
             }
             group(POSManagementReports)
             {
+#pragma warning disable AL0573
+                //Visible = FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Reports);
+#pragma warning restore AL0573
                 Caption = 'Management reports';
                 Image = Report;
                 action(POSSalesByStore)
@@ -369,6 +429,28 @@ page 50209 "POS Role Center"
                     RunObject = report "POS Sales by Terminal";
                 }
             }
+
         }
     }
+
+    /*trigger OnOpenPage()
+    var
+        FeatureMgt: Codeunit "POS Feature Management";
+    begin
+        ShowReceipts := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Receipts);
+        ShowHold := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Hold);
+        ShowShifts := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Shifts);
+        ShowReports := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Reports);
+        ShowCatalog := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Catalog);
+        ShowFinance := FeatureMgt.IsEnabledForMenu(Enum::"POS Feature"::Finance);
+    end;*/
+
+    var
+        ShowReceipts: Boolean;
+        ShowHold: Boolean;
+        ShowShifts: Boolean;
+        ShowReports: Boolean;
+        ShowCatalog: Boolean;
+        ShowFinance: Boolean;
+        FeatureMgt: Codeunit "POS Feature Management";
 }

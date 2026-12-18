@@ -10,6 +10,7 @@ codeunit 50215 "POS Return Management"
     var
         POSSession: Codeunit "POS Session";
         POSMgt: Codeunit "POS Management";
+        FeatureMgt: Codeunit "POS Feature Management";
         ReceiptNotFoundErr: Label 'Receipt %1 was not found.', Comment = '%1 = receipt no.';
         NotACompletedSaleErr: Label 'Receipt %1 is not a completed sale. Only a completed sale can be returned.', Comment = '%1 = receipt no.';
         DeliverySaleErr: Label 'Receipt %1 is a delivery sale. Returns of delivery sales are not done on the register.', Comment = '%1 = receipt no.';
@@ -28,6 +29,7 @@ codeunit 50215 "POS Return Management"
         Seen: List of [Code[20]];
         Pass: Integer;
     begin
+        FeatureMgt.Require(Enum::"POS Feature"::Return);
         POSSession.RequireAdmin();
         SearchText := CleanFilterText(SearchText);
         for Pass := 1 to 2 do
@@ -71,6 +73,7 @@ codeunit 50215 "POS Return Management"
         MainMethod: Code[10];
         AnyLeft: Boolean;
     begin
+        FeatureMgt.Require(Enum::"POS Feature"::Return);
         POSSession.RequireAdmin();
         GetOriginal(ReceiptNo, Original);
 
@@ -144,6 +147,7 @@ codeunit 50215 "POS Return Management"
         Qty: Decimal;
         Returned: Decimal;
     begin
+        FeatureMgt.Require(Enum::"POS Feature"::Return);
         POSSession.RequireAdmin();
         if MethodCode = '' then
             Error(MethodRequiredErr);

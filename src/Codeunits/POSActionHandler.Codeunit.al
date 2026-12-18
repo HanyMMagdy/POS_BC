@@ -19,6 +19,7 @@ codeunit 50202 "POS Action Handler"
         ShiftMgt: Codeunit "POS Shift Management";
         LicenseMgt: Codeunit "POS License Management";
         ReturnMgt: Codeunit "POS Return Management";
+        FeatureMgt: Codeunit "POS Feature Management";
         LoginError: Text;
         PayloadObj: JsonObject;
         Response: JsonObject;
@@ -111,6 +112,7 @@ codeunit 50202 "POS Action Handler"
         end;
         POSSession.RequireLogin();
         LicenseMgt.CheckLicense();
+        CheckFeatureSwitch();
 
         if not POSMgt.FindCurrentReceipt(Header) then
             POSMgt.CreateReceipt(Header);
@@ -184,6 +186,8 @@ codeunit 50202 "POS Action Handler"
                 HandleShiftOpen();
             'shift-close':
                 HandleShiftClose();
+            'shift-x':
+                HandleShiftXReport();
             'return-search':
                 Response.Add('returnReceipts', ReturnMgt.SearchReceipts(GetText('text')));
             'return-open':
@@ -264,6 +268,41 @@ codeunit 50202 "POS Action Handler"
         AddMessage('success', StrSubstNo(ShiftClosedMsg, Shift."Shift No.", Format(Shift."Cash Difference", 0, '<Precision,2:2><Standard Format,0>')));
     end;
 
+    /// <summary>The X-Report of the open shift for the register to show and print. The shift stays open and nothing is stored.</summary>
+    local procedure HandleShiftXReport()
+    var
+        Shift: Record "POS Shift";
+        XReport: JsonObject;
+    begin
+        ShiftMgt.PrepareXReport(Shift);
+        XReport := ShiftMgt.ToJson(Shift, true);
+        XReport.Add('printedAt', Format(CurrentDateTime(), 0, '<Year4>-<Month,2>-<Day,2> <Hours24,2>:<Minutes,2>'));
+        Response.Add('xReport', XReport);
+    end;
+
+    /// <summary>The register hides what is switched off in POS Features; this refuses it too, so a hidden action cannot be sent anyway.</summary>
+    local procedure CheckFeatureSwitch()
+    begin
+        case RequestAction of
+            'hold', 'list-held', 'recall', 'discard-held':
+                FeatureMgt.Require(Enum::"POS Feature"::Hold);
+            'shift-status', 'shift-open', 'shift-close', 'shift-x':
+                FeatureMgt.Require(Enum::"POS Feature"::Shifts);
+            'set-discount':
+                FeatureMgt.Require(Enum::"POS Feature"::Discounts);
+            'clear':
+                FeatureMgt.Require(Enum::"POS Feature"::CancelSale);
+            'search-customers', 'set-customer':
+                FeatureMgt.Require(Enum::"POS Feature"::ChangeCustomer);
+            'reprint-last':
+                FeatureMgt.Require(Enum::"POS Feature"::ReprintLast);
+            'return-search', 'return-open', 'return-post':
+                FeatureMgt.Require(Enum::"POS Feature"::Return);
+            'search-clients', 'set-client', 'list-drivers', 'set-driver':
+                FeatureMgt.Require(Enum::"POS Feature"::Delivery);
+        end;
+    end;
+
     /// <summary>Every response carries the session, so the UI always knows whether it is signed in and as whom.</summary>
     local procedure FinishResponse()
     begin
@@ -307,7 +346,8 @@ codeunit 50202 "POS Action Handler"
                 Obj.Add('defaultCustomerName', '');
             Obj.Add('licenseNotice', LicenseMgt.GetNotice());
             Obj.Add('canShift', POSSession.CanManageShifts());
-            Obj.Add('requireShift', true);
+            Obj.Add('requireShift', FeatureMgt.IsEnabled(Enum::"POS Feature"::Shifts));
+            Obj.Add('features', FeatureMgt.ToJson());
             if ShiftMgt.FindCurrentShift(Shift) then begin
                 ShiftObj.Add('no', Shift."Shift No.");
                 ShiftObj.Add('openedBy', Shift."Opened By");

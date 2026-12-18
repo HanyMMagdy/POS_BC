@@ -122,5 +122,6 @@ table 50203 "POS Receipt Line"
         {
             SumIndexFields = Quantity;
         }
+
     }
 }

@@ -1,0 +1,3 @@
+﻿Code,Description,Allow Invoice Disc.,Allow Line Disc.,Price Includes VAT
+WHOLESALE,Wholesale customers,Yes,Yes,No
+VIP,VIP customers,Yes,Yes,No

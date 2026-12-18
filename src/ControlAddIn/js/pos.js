@@ -443,6 +443,7 @@
       idleMinutes: typeof se.idleMinutes === 'number' ? se.idleMinutes : null,
       design: se.design || '',
       canShift: !!se.canShift, requireShift: !!se.requireShift, shift: se.shift || null,
+      features: se.features || {},
       //licenseNotice: se.licenseNotice || '',
       defaultCustomerNo: se.defaultCustomerNo || '', defaultCustomerName: se.defaultCustomerName || ''
     };
@@ -462,10 +463,16 @@
     scheduleIdle();
   }
 
+  function feat(name) { return !S.session.features || S.session.features[name] !== false; }
+
   function renderSession() {
     if (!root) { return; }
     var p = $('.pos');
     p.classList.toggle('is-admin', S.session.isAdmin);
+    // Parts switched off in POS Features are hidden (css: .f-no-<name>); the server refuses them as well.
+    ['return', 'hold', 'shifts', 'discounts', 'cancelSale', 'customer', 'reprint', 'delivery'].forEach(function (f) {
+      p.classList.toggle('f-no-' + f, !feat(f));
+    });
     p.classList.toggle('logged-out', !S.session.loggedIn);
     $('#login').hidden = S.session.loggedIn;
     $('#login-company').textContent = S.cfg.companyName || 'Point of Sale';
@@ -535,6 +542,8 @@
     if (r.receiptDone) {
       S.pay = null;
       openModal({ type: 'receipt', receipt: r.receiptDone });
+    } else if (r.xReport) {
+      openModal({ type: 'xreport', z: r.xReport });
     } else if (r.zReport) {
       openModal({ type: 'zreport', z: r.zReport });
     } else if (r.openPanel === 'shift') {
@@ -581,6 +590,7 @@
       '<button class="btn ghost" data-act="open-designs" id="designBtn">Screen</button>' +
       '<button class="btn ghost" data-act="open-themes" id="themeBtn" hidden>Theme</button>' +
       '<button class="btn ghost" data-act="open-shift" id="shiftBtn">Shift</button>' +
+      '<button class="btn ghost" data-act="shift-x" id="xBtn" hidden>X-Report</button>' +
       '<button class="btn ghost" data-act="open-held">Held <span class="badge" id="heldBadge">0</span></button>' +
       '<button class="btn ghost" data-act="last-receipt">Last receipt</button>' +
       '<button class="btn ghost admin-only" data-act="open-return" id="returnBtn">Return</button>' +
@@ -667,6 +677,9 @@
     var shiftBtn = $('#shiftBtn');
     shiftBtn.textContent = sh ? 'Shift #' + sh.no : (needShift ? 'Open shift' : 'Shift');
     shiftBtn.classList.toggle('warn', needShift);
+    // The X-Report needs an open shift and the right to manage shifts (it shows the cash figures).
+    var xBtn = $('#xBtn');
+    if (xBtn) { xBtn.hidden = !(S.session.loggedIn && S.session.canShift && sh); }
 
     var banner = $('#banner');
     if (S.cfg.setupIssues && S.cfg.setupIssues.length) {
@@ -824,6 +837,7 @@
       case 'designs': body = designsModal(); break;
       case 'shift': body = shiftModal(S.modal); break;
       case 'zreport': body = zreportModal(S.modal.z); break;
+      case 'xreport': body = xreportModal(S.modal.z); break;
       case 'return': body = returnModal(m); break;
     }
     host.innerHTML = '<div class="overlay" data-act="overlay"><div class="modal modal-' + m.type + '" role="dialog">' + body + '</div></div>';
@@ -1088,12 +1102,12 @@
         kvRow('Expected cash', money(sh.expectedCash), 'strong');
     }
     return head + '<div class="kv">' + rows + '</div>' +
-      (can ? '<div class="m-foot"><button class="btn" data-act="close-modal">Keep selling</button><button class="btn danger-fill big" data-act="shift-end">Close shift</button></div>'
+      (can ? '<div class="m-foot"><button class="btn" data-act="close-modal">Keep selling</button><button class="btn" data-act="shift-x">X-Report</button><button class="btn danger-fill big" data-act="shift-end">Close shift</button></div>'
            : '<p class="hint">Only an administrator, or a user allowed to manage shifts, can close the shift.</p>');
   }
 
   // The Z-Report of a closed shift, shown on screen and printed on the receipt printer.
-  function zBody(z) {
+  function zBody(z, isX) {
     var cur = S.cfg.currency ? ' ' + esc(S.cfg.currency) : '';
     var pays = (z.payments || []).map(function (p) {
       return '<div class="r-row"><span>' + esc(p.description) + '</span><span>' + money(p.amount) + '</span></div>';
@@ -1101,10 +1115,11 @@
     var diff = Number(z.difference) || 0;
     return '<div class="rcpt">' +
       '<div class="r-title">' + esc(S.cfg.companyName) + '</div>' +
-      '<div class="r-center">Z-REPORT - Shift ' + esc(z.no) + '</div>' +
+      '<div class="r-center">' + (isX ? 'X-REPORT' : 'Z-REPORT') + ' - Shift ' + esc(z.no) + '</div>' +
       '<div class="r-center small">Store ' + esc(z.storeNo) + (z.terminalNo ? '   Terminal ' + esc(z.terminalNo) : '') + '</div>' +
       '<div class="r-center small">Opened ' + esc(z.openedAt) + ' by ' + esc(z.openedBy) + '</div>' +
-      '<div class="r-center small">Closed ' + esc(z.closedAt) + ' by ' + esc(z.closedBy) + '</div>' +
+      (isX ? '<div class="r-center small">Printed ' + esc(z.printedAt || '') + ' - the shift is still open</div>'
+           : '<div class="r-center small">Closed ' + esc(z.closedAt) + ' by ' + esc(z.closedBy) + '</div>') +
       '<hr>' +
       '<div class="r-row"><span>Receipts</span><span>' + esc(z.receipts) + '</span></div>' +
       (z.returnCount ? '<div class="r-row"><span>Returns (' + esc(z.returnCount) + ')</span><span>' + money(z.returnAmount) + '</span></div>' : '') +
@@ -1115,19 +1130,28 @@
       '<div class="r-row"><span>Opening cash</span><span>' + money(z.openingCash) + '</span></div>' +
       '<div class="r-row"><span>Cash sales</span><span>' + money(z.cashSales) + '</span></div>' +
       '<div class="r-row"><span>Expected cash</span><span>' + money(z.expectedCash) + '</span></div>' +
-      '<div class="r-row"><span>Counted cash</span><span>' + money(z.closingCash) + '</span></div>' +
-      '<div class="r-row r-total"><span>DIFFERENCE</span><span>' + (diff > 0 ? '+' : '') + money(diff) + '</span></div>' +
-      '<div class="r-center small">' + (diff === 0 ? 'The drawer is balanced.' : (diff < 0 ? 'Cash is missing.' : 'There is too much cash.')) + '</div>' +
-      '<hr><div class="r-row"><span>Counted by</span><span>________________</span></div>' +
+      (isX ? '<hr><div class="r-center small">X-Report: the figures so far. It does not close the shift.</div>'
+           : '<div class="r-row"><span>Counted cash</span><span>' + money(z.closingCash) + '</span></div>' +
+             '<div class="r-row r-total"><span>DIFFERENCE</span><span>' + (diff > 0 ? '+' : '') + money(diff) + '</span></div>' +
+             '<div class="r-center small">' + (diff === 0 ? 'The drawer is balanced.' : (diff < 0 ? 'Cash is missing.' : 'There is too much cash.')) + '</div>' +
+             '<hr><div class="r-row"><span>Counted by</span><span>________________</span></div>') +
       '</div>';
   }
 
-  function zHtml(z) { return zBody(z); }
+  function zHtml(z, isX) { return zBody(z, isX); }
 
   function zreportModal(z) {
     return '<div class="m-head"><h2>Shift ' + esc(z.no) + ' closed</h2></div>' +
       '<div class="rcpt-wrap">' + zBody(z) + '</div>' +
       '<div class="m-foot"><button class="btn" data-act="print-z">Print Z-Report</button>' +
+      '<button class="btn primary big" data-act="close-modal">Done</button></div>';
+  }
+
+  // The X-Report: the open shift so far, on screen and on the receipt printer. The shift stays open.
+  function xreportModal(z) {
+    return '<div class="m-head"><h2>X-Report - shift ' + esc(z.no) + '</h2><button class="x" data-act="close-modal">&times;</button></div>' +
+      '<div class="rcpt-wrap">' + zBody(z, true) + '</div>' +
+      '<div class="m-foot"><button class="btn" data-act="print-x">Print X-Report</button>' +
       '<button class="btn primary big" data-act="close-modal">Done</button></div>';
   }
 
@@ -1341,7 +1365,7 @@
     var act = t.getAttribute('data-act');
     var d = t.dataset;
     if (act === 'overlay') {
-      if (e.target === t && S.modal && (S.modal.type === 'customers' || S.modal.type === 'clients' || S.modal.type === 'drivers' || S.modal.type === 'held' || S.modal.type === 'confirm' || S.modal.type === 'themes' || S.modal.type === 'designs' || S.modal.type === 'shift' || S.modal.type === 'zreport' || S.modal.type === 'return')) { closeModal(); }
+      if (e.target === t && S.modal && (S.modal.type === 'customers' || S.modal.type === 'clients' || S.modal.type === 'drivers' || S.modal.type === 'held' || S.modal.type === 'confirm' || S.modal.type === 'themes' || S.modal.type === 'designs' || S.modal.type === 'shift' || S.modal.type === 'zreport' || S.modal.type === 'xreport' || S.modal.type === 'return')) { closeModal(); }
       return;
     }
     if (t.disabled) { return; }
@@ -1418,6 +1442,8 @@
         openModal({ type: 'keypad', mode: 'shift-close', title: 'Close shift - counted cash', buf: '',
           hint: 'Count the cash in the drawer and enter the total.' + (S.modal && S.modal.shift && S.modal.shift.expectedCash !== undefined ? ' Expected: ' + money(S.modal.shift.expectedCash) + '.' : '') });
         break;
+      case 'shift-x': send('shift-x'); break;
+      case 'print-x': if (S.modal && S.modal.z) { printHtml('X-Report ' + S.modal.z.no, zHtml(S.modal.z, true)); } break;
       case 'print-z': if (S.modal && S.modal.z) { printHtml('Z-Report ' + S.modal.z.no, zHtml(S.modal.z)); } break;
       case 'open-themes': openModal({ type: 'themes' }); break;
       case 'open-designs': S.rememberDesign = true; openModal({ type: 'designs' }); break;   // ticked each time, so a choice is only a one-off when the cashier unticks it
@@ -1513,8 +1539,8 @@
     if (!m) {
       if (e.key === 'F2') { e.preventDefault(); $('#scan').focus(); $('#scan').select(); }
       else if (e.key === 'F4') { e.preventDefault(); var pay = $('#payBtn'); if (!pay.disabled) { pay.click(); } }
-      else if (e.key === 'F8') { e.preventDefault(); var hold = $('[data-act="hold"]'); if (!hold.disabled) { hold.click(); } }
-      else if (e.key === 'F9') { e.preventDefault(); $('#customerBtn').click(); }
+      else if (e.key === 'F8') { e.preventDefault(); var hold = $('[data-act="hold"]'); if (!hold.disabled && feat('hold')) { hold.click(); } }
+      else if (e.key === 'F9') { e.preventDefault(); if (feat('customer')) { $('#customerBtn').click(); } }
       return;
     }
 

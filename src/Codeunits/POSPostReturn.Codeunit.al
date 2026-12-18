@@ -22,6 +22,7 @@ codeunit 50216 "POS Post Return"
         POSSession: Codeunit "POS Session";
         ShiftMgt: Codeunit "POS Shift Management";
         LicenseMgt: Codeunit "POS License Management";
+        FeatureMgt: Codeunit "POS Feature Management";
         NotAReturnErr: Label 'Receipt %1 is not an open return and cannot be posted as one.', Comment = '%1 = receipt no.';
         NoLinesErr: Label 'Return %1 has no lines.', Comment = '%1 = receipt no.';
         NoRefundErr: Label 'There is no refund payment on return %1.', Comment = '%1 = receipt no.';
@@ -35,6 +36,7 @@ codeunit 50216 "POS Post Return"
         CreditMemoTotal: Decimal;
     begin
         LicenseMgt.CheckLicense();
+        FeatureMgt.Require(Enum::"POS Feature"::Return);
         POSSession.RequireAdmin();
         CheckReturn(Header);
         // A return moves cash like a sale does, so it counts in the open shift of the terminal and needs one.

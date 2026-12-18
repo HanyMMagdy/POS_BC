@@ -234,8 +234,12 @@ codeunit 50206 "POS Session"
     procedure StoreIsDelivery(StoreNo: Code[20]): Boolean
     var
         Store: Record "POS Store";
+        FeatureMgt: Codeunit "POS Feature Management";
     begin
         if StoreNo = '' then
+            exit(false);
+        // With the Delivery feature switched off a delivery store sells like any other store.
+        if not FeatureMgt.IsEnabled(Enum::"POS Feature"::Delivery) then
             exit(false);
         if not Store.Get(StoreNo) then
             exit(false);

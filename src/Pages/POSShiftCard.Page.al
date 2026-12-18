@@ -140,6 +140,22 @@ page 50236 "POS Shift Card"
                     Report.Run(Report::"POS Z-Report", true, false, Shift);
                 end;
             }
+            action(PrintXReport)
+            {
+                Caption = 'X-Report';
+                ApplicationArea = All;
+                Image = Report;
+                Enabled = XReportAvailable;
+                ToolTip = 'Print the X-Report of this shift: the figures so far, without closing the shift. Only for a shift that is still open.';
+
+                trigger OnAction()
+                var
+                    Shift: Record "POS Shift";
+                begin
+                    Shift.SetRange("Shift No.", Rec."Shift No.");
+                    Report.Run(Report::"POS X-Report", true, false, Shift);
+                end;
+            }
         }
         area(Navigation)
         {
@@ -155,6 +171,9 @@ page 50236 "POS Shift Card"
         }
         area(Promoted)
         {
+            actionref(PrintXReport_Promoted; PrintXReport)
+            {
+            }
             actionref(PrintZReport_Promoted; PrintZReport)
             {
             }
@@ -166,5 +185,9 @@ page 50236 "POS Shift Card"
         // Totals of an open shift are worked out live; a closed shift shows what was frozen when it was closed.
         if Rec.Status = Rec.Status::Open then
             Rec.CalcTotals();
+        XReportAvailable := Rec.Status = Rec.Status::Open;
     end;
+
+    var
+        XReportAvailable: Boolean;
 }

@@ -17,6 +17,8 @@ permissionset 50200 "POS - ALL"
         tabledata "POS Store" = RIMD,
         tabledata "POS Shift" = RIMD,
         tabledata "POS License" = RIMD,
+        tabledata "POS Feature Setup" = RIMD,
+        tabledata "POS User Feature" = RIMD,
         tabledata "Custom POS Hardware Profile" = RIMD,
         tabledata "Tenant Media" = R,
         table "POS Setup" = X,
@@ -32,6 +34,8 @@ permissionset 50200 "POS - ALL"
         table "POS Store" = X,
         table "POS Shift" = X,
         table "POS License" = X,
+        table "POS Feature Setup" = X,
+        table "POS User Feature" = X,
         table "Custom POS Hardware Profile" = X,
         codeunit "POS Management" = X,
         codeunit "POS Json Builder" = X,
@@ -42,6 +46,7 @@ permissionset 50200 "POS - ALL"
         codeunit "POS Screen Design Mgt" = X,
         codeunit "POS Shift Management" = X,
         codeunit "POS License Management" = X,
+        codeunit "POS Feature Management" = X,
         codeunit "POS Return Management" = X,
         codeunit "POS Post Return" = X,
         codeunit "POS Install" = X,
@@ -68,6 +73,8 @@ permissionset 50200 "POS - ALL"
         page "POS Shift List" = X,
         page "POS Shift Card" = X,
         page "POS License" = X,
+        page "POS Features" = X,
+        page "POS User Features" = X,
         page "POS License Key Dialog" = X,
         report "POS Receipt" = X,
         report "POS Daily Sales Summary" = X,
@@ -79,5 +86,6 @@ permissionset 50200 "POS - ALL"
         report "POS Returns and Refunds" = X,
         report "POS Sales by Store" = X,
         report "POS Sales by Terminal" = X,
-        report "POS Z-Report" = X;
+        report "POS Z-Report" = X,
+        report "POS X-Report" = X;
 }

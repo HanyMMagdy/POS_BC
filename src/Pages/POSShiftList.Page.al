@@ -94,6 +94,22 @@ page 50235 "POS Shift List"
                     Report.Run(Report::"POS Z-Report", true, false, Shift);
                 end;
             }
+            action(PrintXReport)
+            {
+                Caption = 'X-Report';
+                ApplicationArea = All;
+                Image = Report;
+                Enabled = XReportAvailable;
+                ToolTip = 'Print the X-Report of this shift: the figures so far, without closing the shift. Only for a shift that is still open.';
+
+                trigger OnAction()
+                var
+                    Shift: Record "POS Shift";
+                begin
+                    Shift.SetRange("Shift No.", Rec."Shift No.");
+                    Report.Run(Report::"POS X-Report", true, false, Shift);
+                end;
+            }
         }
         area(Navigation)
         {
@@ -109,6 +125,9 @@ page 50235 "POS Shift List"
         }
         area(Promoted)
         {
+            actionref(PrintXReport_Promoted; PrintXReport)
+            {
+            }
             actionref(PrintZReport_Promoted; PrintZReport)
             {
             }
@@ -120,6 +139,7 @@ page 50235 "POS Shift List"
         // An open shift has no stored totals yet; they are worked out live from its receipts.
         if Rec.Status = Rec.Status::Open then
             Rec.CalcTotals();
+        XReportAvailable := Rec.Status = Rec.Status::Open;
         StatusStyle := 'Standard';
         if Rec.Status = Rec.Status::Open then
             StatusStyle := 'Favorable';
@@ -129,6 +149,7 @@ page 50235 "POS Shift List"
     end;
 
     var
+        XReportAvailable: Boolean;
         StatusStyle: Text;
         DifferenceStyle: Text;
 }

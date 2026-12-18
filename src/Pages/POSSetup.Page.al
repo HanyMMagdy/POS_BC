@@ -183,6 +183,14 @@ page 50201 "POS Setup"
                 RunObject = page "POS Terminal List";
                 ToolTip = 'Set up the registers of each store: receipt numbers, auto sign-out and who may use them.';
             }
+            action(Features)
+            {
+                Caption = 'Features';
+                ApplicationArea = All;
+                Image = Setup;
+                RunObject = page "POS Features";
+                ToolTip = 'Switch parts of the POS on or off: returns, hold, shifts, reports, delivery and more.';
+            }
             action(License)
             {
                 Caption = 'License';

@@ -5,6 +5,10 @@ codeunit 50201 "POS Json Builder"
         POSMgt: Codeunit "POS Management";
         POSSession: Codeunit "POS Session";
 
+    /// <summary>
+    /// BuildConfig.
+    /// </summary>
+    /// <returns>Return value of type JsonObject.</returns>
     procedure BuildConfig(): JsonObject
     var
         POSSetup: Record "POS Setup";
@@ -62,12 +66,10 @@ codeunit 50201 "POS Json Builder"
 
         if ItemCategory.FindSet() then
             repeat
-                if Categories.Count() < 12 then begin
                     Clear(CategoryObj);
                     CategoryObj.Add('code', ItemCategory.Code);
                     CategoryObj.Add('description', ItemCategory.Description);
                     Categories.Add(CategoryObj);
-                end;
             until ItemCategory.Next() = 0;
         Config.Add('categories', Categories);
 
@@ -89,6 +91,11 @@ codeunit 50201 "POS Json Builder"
         exit(Config);
     end;
 
+    /// <summary>
+    /// ThemeToJson.
+    /// </summary>
+    /// <param name="Theme">Record "POS Theme".</param>
+    /// <returns>Return value of type JsonObject.</returns>
     procedure ThemeToJson(Theme: Record "POS Theme"): JsonObject
     var
         Obj: JsonObject;
@@ -106,6 +113,11 @@ codeunit 50201 "POS Json Builder"
         exit(Obj);
     end;
 
+    /// <summary>
+    /// ReceiptToJson.
+    /// </summary>
+    /// <param name="Header">Record "POS Receipt Header".</param>
+    /// <returns>Return value of type JsonObject.</returns>
     procedure ReceiptToJson(Header: Record "POS Receipt Header"): JsonObject
     var
         Line: Record "POS Receipt Line";

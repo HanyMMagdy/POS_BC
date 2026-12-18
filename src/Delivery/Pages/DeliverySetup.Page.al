@@ -54,7 +54,7 @@ page 50232 "Delivery Setup"
             {
                 ApplicationArea = All;
                 Caption = 'Delivery Zones';
-                Image = Areas;
+                Image = Zones;
                 RunObject = page "Delivery Zones";
             }
             action(Drivers)

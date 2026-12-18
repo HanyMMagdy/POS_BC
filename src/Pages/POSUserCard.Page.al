@@ -87,8 +87,31 @@ page 50215 "POS User Card"
                 end;
             }
         }
+        area(Navigation)
+        {
+            action(UserFeatures)
+            {
+                Caption = 'Features';
+                ApplicationArea = All;
+                Image = Setup;
+                ToolTip = 'Switch parts of the POS on or off for this user: returns, hold, shifts, discounts and more.';
+
+                trigger OnAction()
+                var
+                    UserFeature: Record "POS User Feature";
+                    FeatureMgt: Codeunit "POS Feature Management";
+                begin
+                    FeatureMgt.EnsureUserRecords(Rec."User Name");
+                    UserFeature.SetRange("User ID", Rec."User Name");
+                    Page.Run(Page::"POS User Features", UserFeature);
+                end;
+            }
+        }
         area(Promoted)
         {
+            actionref(UserFeatures_Promoted; UserFeatures)
+            {
+            }
             actionref(SetPassword_Promoted; SetPassword)
             {
             }

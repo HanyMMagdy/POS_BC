@@ -1,0 +1,9 @@
+﻿Code,Description,Assign-to,Assign-to No.,Defines,Starting Date,Ending Date,Status,Allow Line Disc.,Allow Invoice Disc.,Price Includes VAT
+PL-WHOLESALE,Wholesale prices,Customer Price Group,WHOLESALE,Prices,,,Draft,Yes,Yes,No
+PL-VIP,VIP customer prices,Customer Price Group,VIP,Prices,,,Draft,Yes,Yes,No
+PL-QTY,"Quantity break prices (snacks, drinks, dairy, bakery)",All Customers,,Prices,,,Draft,Yes,Yes,No
+PL-DEC26,December 2026 promotion,All Customers,,Prices,2026-12-01,2026-12-31,Draft,Yes,Yes,No
+PL-JAN27,January 2027 clearance,All Customers,,Prices,2027-01-01,2027-01-15,Draft,Yes,Yes,No
+PL-DISC,Line discounts on selected items,All Customers,,Discounts,,,Draft,Yes,Yes,No
+PL-DISC-GRP,Volume discounts by item discount group,All Customers,,Discounts,,,Draft,Yes,Yes,No
+PL-VIP-DISC,VIP discounts by item discount group,Customer Disc. Group,VIP,Discounts,,,Draft,Yes,Yes,No

@@ -10,7 +10,7 @@ report 50205 "POS Discount Report"
         dataitem(POSReceiptLine; "POS Receipt Line")
         {
             RequestFilterFields = "Posting Date", "Store No.", "POS No.", "Cashier ID", "Item No.";
-            DataItemTableView = sorting("Posting Date", "Receipt No.") where("Receipt Status" = const(Posted), "Line Discount Amount" = filter(<> 0));
+            DataItemTableView = sorting("Receipt No.") where("Receipt Status" = const(Posted), "Line Discount Amount" = filter(<> 0));
             column(CompanyDisplayName; CompanyDisplayName)
             {
             }

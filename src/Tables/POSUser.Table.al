@@ -60,9 +60,13 @@ table 50208 "POS User"
     end;
 
     trigger OnDelete()
+    var
+        UserFeature: Record "POS User Feature";
     begin
         if "Is Admin" then
             EnsureAnotherAdmin();
+        UserFeature.SetRange("User ID", "User Name");
+        UserFeature.DeleteAll();
     end;
 
     trigger OnRename()

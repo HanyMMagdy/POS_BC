@@ -383,3 +383,12 @@ button.row:hover { background: var(--hover); }
 .ret-q { min-width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .method.on { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .kv-row b { font-variant-numeric: tabular-nums; }
+
+/* parts switched off in POS Features */
+.f-no-return [data-act="open-return"],
+.f-no-hold [data-act="hold"], .f-no-hold [data-act="open-held"],
+.f-no-shifts #shiftBtn, .f-no-shifts #xBtn,
+.f-no-discounts [data-act="disc-edit"],
+.f-no-cancelSale [data-act="ask-void"],
+.f-no-reprint [data-act="last-receipt"] { display: none !important; }
+.f-no-customer #customerBtn { pointer-events: none; }

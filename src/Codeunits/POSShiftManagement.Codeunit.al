@@ -69,6 +69,17 @@ codeunit 50213 "POS Shift Management"
         Shift.Modify();
     end;
 
+    /// <summary>
+    /// The X-Report of the shift open on this terminal: the same figures as the Z-Report so far, without closing anything.
+    /// Like the cash figures it shows, it is for an administrator or a user allowed to manage shifts.
+    /// </summary>
+    procedure PrepareXReport(var Shift: Record "POS Shift")
+    begin
+        POSSession.RequireShiftManager();
+        if not FindCurrentShift(Shift) then
+            Error(NoOpenShiftErr);
+    end;
+
     /// <summary>A shift cannot be closed while a sale with items is still open or on hold on its terminal.</summary>
     local procedure CheckNoOpenSales(Shift: Record "POS Shift")
     var
@@ -93,7 +104,11 @@ codeunit 50213 "POS Shift Management"
     procedure GetShiftNoForReceipt(TerminalNo: Code[20]): Integer
     var
         Shift: Record "POS Shift";
+        FeatureMgt: Codeunit "POS Feature Management";
     begin
+        // With the Shifts feature switched off a sale does not need an open shift, and is counted in none.
+        if not FeatureMgt.IsEnabled(Enum::"POS Feature"::Shifts) then
+            exit(0);
         if not FindOpenShift(TerminalNo, Shift) then
             Error(NoShiftForSaleErr);
         exit(Shift."Shift No.");
