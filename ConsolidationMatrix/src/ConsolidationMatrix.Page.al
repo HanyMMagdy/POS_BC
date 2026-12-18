@@ -195,6 +195,21 @@ page 50242 "Consolidation Matrix"
                     RefreshMatrix();
                 end;
             }
+            action(PrintAction)
+            {
+                ApplicationArea = All;
+                Caption = 'Print';
+                Image = Print;
+                ToolTip = 'Prints the consolidation matrix as a report with the current filters.';
+
+                trigger OnAction()
+                var
+                    ConsReport: Report "Consolidation Matrix Report";
+                begin
+                    ConsReport.SetFilters(FromDate, ToDate, AccountNoFilter, StatementFilter, PostingOnly, HideEmptyRows, Dim1Filter, Dim2Filter, BusinessUnitFilter, ShowDebit, ShowCredit, ShowNet);
+                    ConsReport.RunModal();
+                end;
+            }
             action(CompaniesAction)
             {
                 ApplicationArea = All;
@@ -207,6 +222,9 @@ page 50242 "Consolidation Matrix"
         area(Promoted)
         {
             actionref(RefreshAction_Promoted; RefreshAction)
+            {
+            }
+            actionref(PrintAction_Promoted; PrintAction)
             {
             }
             actionref(CompaniesAction_Promoted; CompaniesAction)

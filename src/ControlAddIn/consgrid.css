@@ -1,0 +1,33 @@
+html, body { margin: 0; padding: 0; height: 100%; }
+#controlAddIn { height: 100vh; display: flex; flex-direction: column; font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; color: #1f2937; background: #fff; }
+.cg-info { flex: 0 0 auto; padding: 5px 10px; background: #f3f4f6; border-bottom: 1px solid #d1d5db; color: #4b5563; font-size: 12px; }
+.cg-scroll { flex: 1 1 auto; overflow: auto; }
+.cg-msg { padding: 24px; color: #6b7280; }
+
+table.cg { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+.cg th, .cg td { padding: 0 8px; height: 28px; box-sizing: border-box; white-space: nowrap; border-bottom: 1px solid #e5e7eb; border-right: 1px solid #f0f1f3; }
+.cg td.cg-num { text-align: right; cursor: pointer; font-variant-numeric: tabular-nums; }
+.cg td.cg-first, .cg th.cg-first { border-left: 1px solid #cbd5e1; }
+
+.cg thead th { position: sticky; background: #1f3a5f; color: #fff; text-align: center; font-weight: 600; z-index: 2; }
+.cg thead tr:first-child th { top: 0; }
+.cg thead tr:nth-child(2) th { top: 28px; background: #2d5086; font-weight: 500; }
+.cg thead th.cg-tot { background: #14532d; }
+.cg thead tr:nth-child(2) th.cg-tot { background: #1f6b3d; }
+
+.cg .cg-fix { position: sticky; z-index: 1; background: #fff; }
+.cg .cg-no { left: 0; min-width: 100px; width: 100px; text-align: left; }
+.cg .cg-name { left: 100px; min-width: 280px; width: 280px; text-align: left; border-right: 2px solid #94a3b8; }
+.cg thead th.cg-fix { z-index: 4; background: #1f3a5f; }
+
+.cg tbody td { background: #fff; }
+.cg tbody tr:hover td { background: #f8fafc; }
+.cg tr.t1 td, .cg tr.t3 td { background: #f3f5f9; font-weight: 600; }
+.cg tr.t2 td, .cg tr.t4 td { background: #e8edf5; font-weight: 700; }
+.cg tbody td.cg-tot { background-image: linear-gradient(rgba(34,197,94,.08), rgba(34,197,94,.08)); font-weight: 600; }
+
+.cg tfoot td { position: sticky; bottom: 0; z-index: 2; background: #dfe6f1; font-weight: 700; border-top: 2px solid #94a3b8; }
+.cg tfoot td.cg-fix { z-index: 3; }
+
+/* negative values: red BACK color (higher specificity than row-type backgrounds) */
+.cg tbody tr td.neg, .cg tfoot tr td.neg { background: #e53935; background-image: none; color: #fff; }

@@ -1,0 +1,1 @@
+{ "note": "Copy the src folder into your AL project. Put these object IDs in your app.json idRanges: 59150-59199. Control add-in resources are referenced as src/ControlAddIn/..., so keep that folder path (or edit the paths in ConsMatrixGrid.ControlAddIn.al)." }

@@ -11,6 +11,12 @@ codeunit 50218 "Cons. Matrix Mgt."
         Dim2Filter: Text;
         BusinessUnitFilter: Text;
         MaxCompaniesErr: Label 'A maximum of %1 companies can be included in the matrix.', Comment = '%1 = maximum number of companies';
+        PeriodTxt: Label 'Period: %1 .. %2', Comment = '%1 = from date, %2 = to date';
+        AccountTxt: Label 'G/L Account No.: %1', Comment = '%1 = filter';
+        PostingOnlyTxt: Label 'Posting accounts only';
+        Dim1Txt: Label 'Global Dimension 1: %1', Comment = '%1 = filter';
+        Dim2Txt: Label 'Global Dimension 2: %1', Comment = '%1 = filter';
+        BusinessUnitTxt: Label 'Business Unit: %1', Comment = '%1 = filter';
 
     procedure SetFilters(NewFromDate: Date; NewToDate: Date; NewAccountNoFilter: Text; NewStatementFilter: Enum "Cons. Statement Filter"; NewPostingOnly: Boolean; NewHideEmptyRows: Boolean; NewDim1Filter: Text; NewDim2Filter: Text; NewBusinessUnitFilter: Text)
     begin
@@ -134,6 +140,77 @@ codeunit 50218 "Cons. Matrix Mgt."
         Root.Add('rows', RowArr);
         Root.Add('foot', FootObj);
         Root.WriteTo(Result);
+        exit(Result);
+    end;
+
+    procedure FillBuffer(var Buffer: Record "Cons. Matrix Buffer" temporary)
+    var
+        TempCompany: Record "Cons. Company" temporary;
+        TempAccount: Record "G/L Account" temporary;
+        Debit: Decimal;
+        Credit: Decimal;
+        HasAmount: Boolean;
+    begin
+        Buffer.Reset();
+        Buffer.DeleteAll();
+
+        LoadCompanies(TempCompany);
+        if TempCompany.IsEmpty() then
+            exit;
+        TempCompany.SetCurrentKey("Sort Order");
+        BuildAccountRows(TempAccount, TempCompany);
+
+        if TempAccount.FindSet() then
+            repeat
+                HasAmount := false;
+                TempCompany.FindSet();
+                repeat
+                    CalcCell(TempCompany."Company Name", TempAccount."No.", Debit, Credit);
+                    if (Debit <> 0) or (Credit <> 0) then
+                        HasAmount := true;
+
+                    Buffer.Init();
+                    Buffer."Account No." := TempAccount."No.";
+                    Buffer."Company Name" := TempCompany."Company Name";
+                    Buffer."Account Name" := TempAccount.Name;
+                    Buffer."Account Type" := TempAccount."Account Type".AsInteger();
+                    Buffer.Indentation := TempAccount.Indentation;
+                    if TempCompany."Display Name" <> '' then
+                        Buffer."Company Caption" := TempCompany."Display Name"
+                    else
+                        Buffer."Company Caption" := TempCompany."Company Name";
+                    Buffer."Company Sort" := TempCompany."Sort Order";
+                    Buffer."Debit Amount" := Debit;
+                    Buffer."Credit Amount" := Credit;
+                    Buffer."Net Change" := Debit - Credit;
+                    Buffer.Insert();
+                until TempCompany.Next() = 0;
+
+                if HideEmptyRows and not HasAmount then begin
+                    Buffer.SetRange("Account No.", TempAccount."No.");
+                    Buffer.DeleteAll();
+                    Buffer.Reset();
+                end;
+            until TempAccount.Next() = 0;
+    end;
+
+    procedure GetFilterText(): Text
+    var
+        Result: Text;
+    begin
+        Result := StrSubstNo(PeriodTxt, Format(FromDate), Format(ToDate));
+        if AccountNoFilter <> '' then
+            Result += '   |   ' + StrSubstNo(AccountTxt, AccountNoFilter);
+        if StatementFilter <> StatementFilter::All then
+            Result += '   |   ' + Format(StatementFilter);
+        if PostingOnly then
+            Result += '   |   ' + PostingOnlyTxt;
+        if Dim1Filter <> '' then
+            Result += '   |   ' + StrSubstNo(Dim1Txt, Dim1Filter);
+        if Dim2Filter <> '' then
+            Result += '   |   ' + StrSubstNo(Dim2Txt, Dim2Filter);
+        if BusinessUnitFilter <> '' then
+            Result += '   |   ' + StrSubstNo(BusinessUnitTxt, BusinessUnitFilter);
         exit(Result);
     end;
 

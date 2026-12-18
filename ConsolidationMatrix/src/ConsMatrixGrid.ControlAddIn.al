@@ -9,8 +9,8 @@ controladdin "Cons. Matrix Grid"
     VerticalShrink = true;
     HorizontalShrink = true;
 
-    StartupScript = 'ConsolidationMatrix/src/ControlAddIn/consgrid.js';
-    StyleSheets = 'ConsolidationMatrix/src/ControlAddIn/consgrid.css';
+    StartupScript = 'src/ControlAddIn/consgrid.js';
+    StyleSheets = 'src/ControlAddIn/consgrid.css';
 
     procedure LoadMatrix(JsonData: Text);
     procedure SetColumns(ShowDebit: Boolean; ShowCredit: Boolean; ShowNet: Boolean);
